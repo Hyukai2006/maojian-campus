@@ -152,3 +152,43 @@ internal fun StudentAvatar(name: String, large: Boolean = false, avatarFile: Str
         }
     }
 }
+
+/** 权限状态行：左侧标题/说明 + 右侧「已开启」徽标或「去开启」按钮 */
+@Composable
+internal fun PermissionRow(
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    actionLabel: String?,
+    onAction: () -> Unit,
+    divider: Boolean = true,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = InkDark, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = InkGray, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        Spacer(Modifier.width(10.dp))
+        when {
+            granted -> Box(
+                Modifier.clip(RoundedCornerShape(20.dp))
+                    .background(BrandGreen.copy(alpha = 0.12f))
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+            ) {
+                Text("已开启", color = BrandGreen, fontSize = 11.sp)
+            }
+            actionLabel != null -> Box(
+                Modifier.clip(RoundedCornerShape(20.dp))
+                    .background(BrandGreen)
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+            ) {
+                Text(actionLabel, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+    if (divider) SettingsDivider()
+}

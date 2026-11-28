@@ -229,6 +229,59 @@ fun ProfileScreen(
                 }
                 ProfilePage.XUEXITONG -> XuexitongAccountPage(xuexitong, xuexitongModel)
                 ProfilePage.APP -> {
+                    // 权限状态在这里实时读取：用户可能刚从系统设置页回来
+                    var notifyGranted by remember { mutableStateOf(true) }
+                    var exactGranted by remember { mutableStateOf(true) }
+                    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                    ) { notifyGranted = com.fengkao.timetable.data.permission.AppPermissions.hasNotification(context) }
+                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                        notifyGranted = com.fengkao.timetable.data.permission.AppPermissions.hasNotification(context)
+                        exactGranted = com.fengkao.timetable.data.permission.AppPermissions.hasExactAlarm(context)
+                    }
+                    // 从系统设置返回后重新读一次（onResume 无法直接在 Compose 里拿到，用生命周期观察）
+                    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+                        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                                notifyGranted = com.fengkao.timetable.data.permission.AppPermissions.hasNotification(context)
+                                exactGranted = com.fengkao.timetable.data.permission.AppPermissions.hasExactAlarm(context)
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+
+                    SettingsSection("通知与提醒权限") {
+                        PermissionRow(
+                            title = "通知权限",
+                            subtitle = if (notifyGranted) "已开启，可收到笔记与学习通提醒"
+                            else "未开启，课程笔记提醒和新通知收不到",
+                            granted = notifyGranted,
+                            actionLabel = if (notifyGranted) null else "去开启",
+                            onAction = {
+                                if (com.fengkao.timetable.data.permission.AppPermissions.canRequestNotification()) {
+                                    permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    com.fengkao.timetable.data.permission.AppPermissions
+                                        .openNotificationSettings(context)
+                                }
+                            },
+                        )
+                        if (!exactGranted) {
+                            PermissionRow(
+                                title = "精确闹钟",
+                                subtitle = "未开启，笔记提醒与零点刷新可能延迟",
+                                granted = false,
+                                actionLabel = "去开启",
+                                onAction = {
+                                    com.fengkao.timetable.data.permission.AppPermissions
+                                        .openExactAlarmSettings(context)
+                                },
+                                divider = false,
+                            )
+                        }
+                    }
                     SettingsSection {
                         SettingsItem("外观", Icons.Outlined.DarkMode, value = ThemeMode.of(s.themeMode).label,
                             divider = true) { editor = "theme" }

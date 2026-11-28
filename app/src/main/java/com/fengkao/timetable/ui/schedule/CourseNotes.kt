@@ -324,6 +324,28 @@ fun NoteEditorSheet(
     var remindText by remember { mutableStateOf(existing?.remindText.orEmpty()) }
     var saving by remember { mutableStateOf(false) }
 
+    // 通知权限状态：开启「提醒」后可即时看到是否能真正弹出
+    val noteContext = androidx.compose.ui.platform.LocalContext.current
+    var notifyGranted by remember {
+        mutableStateOf(com.fengkao.timetable.data.permission.AppPermissions.hasNotification(noteContext))
+    }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        notifyGranted = com.fengkao.timetable.data.permission.AppPermissions.hasNotification(noteContext)
+    }
+    // 从系统设置页返回时重新检测
+    val noteLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(noteLifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                notifyGranted = com.fengkao.timetable.data.permission.AppPermissions.hasNotification(noteContext)
+            }
+        }
+        noteLifecycle.lifecycle.addObserver(obs)
+        onDispose { noteLifecycle.lifecycle.removeObserver(obs) }
+    }
+
     // 图片：用系统相册选择器（无需存储权限），选完立刻复制进私有目录
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -570,6 +592,40 @@ fun NoteEditorSheet(
                     lineHeight = 15.sp,
                     color = InkGray,
                 )
+                // 通知被拒绝时明确提示并给一键授权入口，避免"设了提醒但从不响"
+                if (!notifyGranted) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(androidx.compose.ui.graphics.Color(0x22E8890C))
+                            .clickable {
+                                if (com.fengkao.timetable.data.permission.AppPermissions.canRequestNotification()) {
+                                    permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    com.fengkao.timetable.data.permission.AppPermissions
+                                        .openNotificationSettings(noteContext)
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "通知权限未开启，提醒不会弹出",
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = androidx.compose.ui.graphics.Color(0xFFB26A00),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "去开启",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = com.fengkao.timetable.ui.theme.BrandGreen,
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(16.dp))

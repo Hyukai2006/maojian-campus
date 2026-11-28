@@ -24,8 +24,8 @@ android {
         applicationId = "com.fengkao.maojian"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5.0"
+        versionCode = 7
+        versionName = "1.5.1"
         buildConfigField("String", "WATER_API_GATEWAY", waterConfig("API_GATEWAY"))
         buildConfigField("String", "WATER_API_CID", waterConfig("API_CID"))
         // 检查更新指向自己的 GitHub 仓库：填写 owner 和 repo 即启用，留空则禁用。
