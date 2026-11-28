@@ -99,4 +99,52 @@ object AppPermissions {
             )
         }
     }
+
+    // ---------------------------------------------------------------- 桌面组件
+
+    /**
+     * 打开「允许创建桌面快捷方式 / 桌面组件」相关设置页。
+     *
+     * 说明：`requestPinAppWidget` 本身不需要危险权限，但小米/HyperOS、部分
+     * ColorOS/OriginOS 会额外校验「桌面快捷方式」这类厂商私有开关，
+     * 没开时调用会**静默返回 false**，用户只看到"点了没反应"。
+     * 这不是标准权限，没有运行时申请接口，只能把用户带到设置页。
+     *
+     * 依次尝试：MIUI 权限编辑页 → 应用详情页 → 系统设置首页。
+     */
+    fun openWidgetPermissionSettings(context: Context) {
+        val pkg = context.packageName
+        val candidates = buildList {
+            // MIUI / HyperOS 的应用权限编辑页（可看到「桌面快捷方式」开关）
+            add(
+                Intent("miui.intent.action.APP_PERM_EDITOR")
+                    .putExtra("extra_pkgname", pkg)
+            )
+            // 部分 ROM 的权限管理页
+            add(
+                Intent("android.intent.action.MANAGE_APP_PERMISSIONS")
+                    .putExtra(Intent.EXTRA_PACKAGE_NAME, pkg)
+            )
+            // 通用兜底：应用详情页
+            add(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", pkg, null))
+            )
+            add(Intent(Settings.ACTION_SETTINGS))
+        }
+        for (intent in candidates) {
+            val ok = runCatching {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+            if (ok) return
+        }
+    }
+
+    /** 是否是小米系（提示文案更精准） */
+    fun isXiaomiLike(): Boolean {
+        val brand = (Build.BRAND ?: "").lowercase()
+        val manufacturer = (Build.MANUFACTURER ?: "").lowercase()
+        return brand.contains("xiaomi") || brand.contains("redmi") ||
+            brand.contains("poco") || manufacturer.contains("xiaomi")
+    }
 }

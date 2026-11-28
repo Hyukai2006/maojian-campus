@@ -106,6 +106,8 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
     var countdown by remember { mutableStateOf<Bitmap?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
+    // 失败且可能是厂商私有权限导致时，给一个「去设置」入口
+    var offerSettings by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val app = context.applicationContext
@@ -172,9 +174,10 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
                 previewAspect = 1f,
                 narrow = true,
                 onAdd = {
-                    val (ok, msg) = pin(context, Widget2x2Provider::class.java)
-                    isError = !ok
-                    message = msg
+                    val r = pin(context, Widget2x2Provider::class.java)
+                    isError = !r.ok
+                    message = r.message
+                    offerSettings = r.offerSettings
                 },
             )
 
@@ -188,9 +191,10 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
                 previewAspect = 2f,
                 narrow = false,
                 onAdd = {
-                    val (ok, msg) = pin(context, Widget4x2Provider::class.java)
-                    isError = !ok
-                    message = msg
+                    val r = pin(context, Widget4x2Provider::class.java)
+                    isError = !r.ok
+                    message = r.message
+                    offerSettings = r.offerSettings
                 },
             )
 
@@ -205,9 +209,10 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
                 previewAspect = 1f,
                 narrow = true,
                 onAdd = {
-                    val (ok, msg) = pin(context, CountdownWidgetProvider::class.java)
-                    isError = !ok
-                    message = msg
+                    val r = pin(context, CountdownWidgetProvider::class.java)
+                    isError = !r.ok
+                    message = r.message
+                    offerSettings = r.offerSettings
                 },
             )
 
@@ -232,7 +237,27 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
                         msg,
                         color = if (isError) Color(0xFFD64541) else InkDark,
                         fontSize = 12.5.sp, lineHeight = 18.sp,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (offerSettings) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(Color(0xFFD64541))
+                                .liquidPress(pressedScale = 0.96f) {
+                                    com.fengkao.timetable.data.permission.AppPermissions
+                                        .openWidgetPermissionSettings(context)
+                                }
+                                .padding(horizontal = 11.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                "去设置",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -376,23 +401,57 @@ private fun rvToBitmap(context: Context, rv: RemoteViews, w: Int, h: Int): Bitma
     bmp
 }.getOrNull()
 
-/** 尝试一键添加；返回 (成功?, 给用户的提示)。 */
-private fun pin(context: Context, cls: Class<*>): Pair<Boolean, String> {
+/** 一键添加的结果 */
+private data class PinResult(
+    val ok: Boolean,
+    val message: String,
+    /** true 表示失败原因可能是厂商私有开关没开，值得给一个「去设置」入口 */
+    val offerSettings: Boolean = false,
+)
+
+/**
+ * 尝试一键添加。
+ *
+ * 注意 `requestPinAppWidget` 在部分国产 ROM 上会因为「桌面快捷方式」这类
+ * 厂商私有开关没开而**静默返回 false**，用户只看到"没反应"。
+ * 这种情况用 [PinResult.offerSettings] 标记，由界面给一个跳设置的入口。
+ */
+private fun pin(context: Context, cls: Class<*>): PinResult {
     val mgr = context.getSystemService(AppWidgetManager::class.java)
-        ?: return false to "系统不支持桌面组件"
+        ?: return PinResult(false, "系统不支持桌面组件")
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !mgr.isRequestPinAppWidgetSupported) {
-        return false to "你的桌面不支持一键添加，请用下方「手动添加」方式"
+        return PinResult(
+            false,
+            "你的桌面不支持一键添加。可以按下方步骤手动添加；" +
+                "若怀疑是权限问题，也可点右侧按钮去系统设置检查",
+            offerSettings = true,
+        )
     }
 
+    val xiaomi = com.fengkao.timetable.data.permission.AppPermissions.isXiaomiLike()
     return try {
         val ok = mgr.requestPinAppWidget(ComponentName(context, cls), null, null)
         if (ok) {
-            true to "已发送添加请求，请在桌面弹出的确认框点「添加」"
+            PinResult(true, "已发送添加请求，请在桌面弹出的确认框点「添加」")
         } else {
-            false to "桌面没有接受添加请求，请用下方「手动添加」方式"
+            PinResult(
+                false,
+                if (xiaomi) {
+                    "添加被系统拦截。小米/HyperOS 需要先开启「桌面快捷方式」权限，" +
+                        "点右侧按钮去设置里打开后再试"
+                } else {
+                    "系统没有接受添加请求。可能是「创建桌面快捷方式」权限未开启，" +
+                        "点右侧按钮去设置里检查"
+                },
+                offerSettings = true,
+            )
         }
     } catch (e: Exception) {
-        false to "添加失败（${e.javaClass.simpleName}），请用下方「手动添加」方式"
+        PinResult(
+            false,
+            "添加失败（${e.javaClass.simpleName}）。可去系统设置检查「桌面快捷方式」权限",
+            offerSettings = true,
+        )
     }
 }
