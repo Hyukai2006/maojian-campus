@@ -74,6 +74,8 @@ data class MainUiState(
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
+    private val appContext: Application = app
+
     private val container get() = (getApplication() as TimetableApp).container
 
     private val _state = MutableStateFlow(MainUiState())
@@ -375,7 +377,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ UI 状态操作
 
-    fun setTab(index: Int) = _state.update { it.copy(selectedTab = index.coerceIn(0, 1)) }
+    fun setTab(index: Int) = _state.update { it.copy(selectedTab = index.coerceIn(0, 2)) }
 
     /** 桌面 Widget 点击课程 → 打开详情 */
     fun openCourseFromWidget(key: String) =
@@ -534,6 +536,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = container.settings.first()
         _state.update { it.copy(settings = s) }
         refreshWidgets()
+    }
+
+    // ---------------- 个人资料 ----------------
+
+    /** 设置自定义昵称；传空串恢复显示教务真实姓名。 */
+    fun setNickname(name: String) {
+        viewModelScope.launch {
+            container.settings.setNickname(name)
+            reloadSettings()
+        }
+    }
+
+    /** 从相册选择头像并保存到应用私有目录。 */
+    fun setAvatar(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.fengkao.timetable.data.local.AvatarStore.save(appContext, uri)
+            }
+            if (name != null) {
+                container.settings.setAvatarFile(name)
+                reloadSettings()
+            }
+        }
+    }
+
+    /** 恢复默认头像（首字圆底）。 */
+    fun clearAvatar() {
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.fengkao.timetable.data.local.AvatarStore.clear(appContext)
+            }
+            container.settings.setAvatarFile("")
+            reloadSettings()
+        }
     }
 
     // ---------------- 检查更新 ----------------

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -150,6 +151,8 @@ fun NoticeCenterSheet(
     onConnect: () -> Unit,
     onOpenChaoxing: () -> Unit,
     onApplyChange: (ScheduleChange) -> Unit,
+    /** true 时作为底部导航「通知」页全屏展示；false 时为课程页弹出的半屏抽屉。 */
+    asPage: Boolean = false,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by rememberSaveable { mutableStateOf(SheetTab.TODO) }
@@ -192,6 +195,334 @@ fun NoticeCenterSheet(
             NoticeFilter.ARCHIVED -> archivedNotices
         }
         if (keyword.isEmpty()) byCategory else byCategory.filter { it.matches(keyword) }
+    }
+
+    if (asPage) {
+        // 底部导航「通知」页：全屏展示，预留状态栏与底栏空间
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(NoticeBg)
+                .statusBarsPadding()
+                .padding(bottom = 84.dp),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = if (asPage) 14.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    "通知中心",
+                    color = NoticeInk,
+                    fontSize = if (asPage) 22.sp else 18.sp,
+                    lineHeight = if (asPage) 28.sp else 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    // 只给标题权重：若与 Spacer 平分剩余宽度，360dp 屏上标题会被裁掉一半。
+                    modifier = Modifier.weight(1f),
+                )
+                if (unreadCount > 0) {
+                    // 圆形徽标：靠 padding 撑出来的圆在数字位数变化时会变椭圆，
+                    // 直接钉死 18dp 方形 + 居中，1~2 位数都是正圆。
+                    Box(
+                        Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(NoticeBlue),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "$unreadCount",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            // 行盒必须显式给：继承 bodyLarge 的 24sp 会被 18dp 的方框裁掉
+                            lineHeight = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                // 抓取时间：11.5px，紧贴「全部已读」左侧，永不参与折行
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .liquidPress(enabled = loggedIn && !busy, onClick = onRefresh)
+                        .padding(horizontal = 2.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (busy) "抓取中…" else NoticeFormat.fetchAge(lastFetchAt),
+                        color = NoticeMeta,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Icon(
+                        Icons.Outlined.Refresh,
+                        "刷新通知",
+                        tint = NoticeMeta,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // 关键字搜索：在分类之上再过滤一次（课程名 / 标题 / 正文 / 发送者 / 附件名）
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(NoticeCard)
+                    .border(1.dp, NoticeHairline, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.Search,
+                    null,
+                    tint = NoticeFaint,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(7.dp))
+                // 自绘输入框：M3 TextField 有 56dp 最小高度，会被 40dp 容器裁掉文字
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        // #A0AEC0 在 #FFFFFF 上只有 2.12:1，占位符也是正文级信息。
+                        Text("搜索课程、作业或关键字", color = NoticeMeta, fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 1)
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = NoticeInk, fontSize = 12.5.sp, lineHeight = 17.sp),
+                        cursorBrush = SolidColor(NoticeBlue),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    Icon(
+                        Icons.Outlined.Close,
+                        "清空搜索",
+                        tint = NoticeFaint,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .liquidPress(pressedScale = 0.9f) { query = "" },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // 三层视图切换：默认落在「待办」——用户要办的事，而不是通知流水
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(NoticeCard)
+                    .border(1.dp, NoticeHairline, RoundedCornerShape(12.dp))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                SheetTab.entries.forEach { item ->
+                    val selected = tab == item
+                    val count = when (item) {
+                        SheetTab.TODO -> visibleTasks.count { it.status != TaskStatus.CLOSED }
+                        SheetTab.CHANGE -> visibleChanges.size
+                        SheetTab.RAW -> filtered.size
+                    }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) NoticeBlueSoft else Color.Transparent)
+                            // 分段控件属于玻璃体系：只要颜色切换，不要 MD 的灰 state layer
+                            .liquidPress(pressedScale = 1f) { tab = item }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (count > 0) "${item.label} $count" else item.label,
+                            color = if (selected) NoticeBlue else NoticeMeta,
+                            fontSize = 12.5.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            // 分类筛选只在「通知原文」有意义：待办与异动已经按类型组织过了
+            if (tab == SheetTab.RAW) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    NoticeFilter.entries.forEach { item ->
+                        FilterPill(
+                            label = if (item == NoticeFilter.UNREAD) "未读 $unreadCount" else item.label,
+                            selected = filter == item,
+                            onClick = { filter = item },
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            when {
+                !loggedIn -> Box(Modifier.fillMaxWidth().weight(1f)) { ConnectState(onConnect = onConnect) }
+                tab == SheetTab.TODO -> if (visibleTasks.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        EmptyState(
+                            text = if (keyword.isNotEmpty()) "没有匹配「$keyword」的待办" else "没有待办",
+                            hint = if (keyword.isNotEmpty()) {
+                                "换个关键字，或点搜索框右侧 × 清空"
+                            } else {
+                                "学习通里有作业、考试时会自动汇总到这里"
+                            },
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (sessionExpired) {
+                            item { SessionExpiredBanner(onConnect = onConnect) }
+                        }
+                        items(visibleTasks, key = { it.key }) { task ->
+                            val done = task.key in doneTaskKeys
+                            TaskCard(
+                                task = task,
+                                courses = courses,
+                                now = now,
+                                done = done,
+                                onOpenChaoxing = onOpenChaoxing,
+                                onToggleDone = { onTaskDone(task.key, !done) },
+                            )
+                        }
+                        item {
+                            SheetFooter(
+                                if (doneTaskKeys.isEmpty()) {
+                                    "已合并同一份作业的多条提醒 · 截止时间来自学习通原文"
+                                } else {
+                                    "已完成 ${doneTaskKeys.size} 件会沉到列表底部 · 仅保存在本机"
+                                }
+                            )
+                        }
+                    }
+                }
+
+                tab == SheetTab.CHANGE -> if (visibleChanges.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        EmptyState(
+                            text = "没有课表异动",
+                            hint = "调课、停课、补课类公告会汇总到这里",
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (sessionExpired) {
+                            item { SessionExpiredBanner(onConnect = onConnect) }
+                        }
+                        items(visibleChanges, key = { "change-${it.noticeId}" }) { change ->
+                            ChangeCard(
+                                change = change,
+                                onApply = { onApplyChange(change) },
+                                onOpenChaoxing = onOpenChaoxing,
+                            )
+                        }
+                        item {
+                            SheetFooter(
+                                "只有明确写清「改到哪天第几节」的公告才提供改课表；" +
+                                    "互调与停课需自行确认"
+                            )
+                        }
+                    }
+                }
+
+                filtered.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f)) {
+                    EmptyState(
+                        text = when {
+                            keyword.isNotEmpty() -> "没有匹配「$keyword」的通知"
+                            notices.isEmpty() -> "暂无学习通通知"
+                            else -> "当前分类暂无通知"
+                        },
+                        hint = when {
+                            keyword.isNotEmpty() -> "换个关键字，或点搜索框右侧 × 清空"
+                            notices.isEmpty() -> "有新的作业、签到或公告时会自动出现在这里"
+                            else -> null
+                        },
+                    )
+                }
+
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (sessionExpired) {
+                        item { SessionExpiredBanner(onConnect = onConnect) }
+                    }
+                    items(filtered, key = { it.id }) { notice ->
+                        val archived = notice.id in archivedIds
+                        NoticeItemCard(
+                            notice = notice,
+                            courses = courses,
+                            unread = isUnread(notice),
+                            expanded = expandedId == notice.id,
+                            archived = archived,
+                            onToggle = {
+                                if (expandedId == notice.id) {
+                                    expandedId = null
+                                } else {
+                                    expandedId = notice.id
+                                    if (isUnread(notice)) onMarkRead(notice.id)
+                                }
+                            },
+                            onMarkRead = { onMarkRead(notice.id) },
+                            onArchive = { onArchive(notice.id) },
+                            onUnarchive = { onUnarchive(notice.id) },
+                            onOpenChaoxing = onOpenChaoxing,
+                        )
+                    }
+                    item {
+                        // 归档是「把读完的收起来」，不删数据：还原入口就在「归档」筛选里。
+                        NoticeChipButton(
+                            label = "归档全部已读",
+                            onClick = onArchiveRead,
+                        )
+                    }
+                    item { SheetFooter("已读与归档仅保存在本机 · 通知内容来自学习通通知中心") }
+                }
+            }
+        }
+        return
     }
 
     ModalBottomSheet(

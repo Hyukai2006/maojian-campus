@@ -52,9 +52,26 @@ fun ProfileScreen(
     fun back() { stack = popProfilePage(stack) }
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }
+    var avatarPicker by remember { mutableStateOf(false) }
+
+    // 相册选图：用系统图片选择器，只取图片，不申请存储权限（Android 13+ 推荐做法）
+    val avatarLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) viewModel.setAvatar(uri)
+    }
+    if (avatarPicker) {
+        avatarPicker = false
+        avatarLauncher.launch(
+            androidx.activity.result.PickVisualMediaRequest(
+                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+            )
+        )
+    }
     val s = state.settings
     val student = state.schedule?.student
-    val name = student?.name?.takeIf { it.isNotBlank() } ?: s.account.ifBlank { "当前用户" }
+    val realName = student?.name?.takeIf { it.isNotBlank() } ?: s.account.ifBlank { "当前用户" }
+    val name = s.nickname.takeIf { it.isNotBlank() } ?: realName
     val studentId = student?.studentId?.takeIf { it.isNotBlank() } ?: s.account
     val term = state.term ?: TermCalculator.autoTerm()
     val start = viewModel.termStartOf(s, term)
@@ -76,7 +93,7 @@ fun ProfileScreen(
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardWhite)
                         .clickable { go(ProfilePage.ACCOUNT) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        StudentAvatar(name)
+                        StudentAvatar(name, avatarFile = s.avatarFile)
                         Column(Modifier.weight(1f)) {
                             Text(name, color = InkDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("学号 ${studentId.ifBlank { "暂无信息" }}", color = InkGray, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
@@ -96,11 +113,12 @@ fun ProfileScreen(
                 ProfilePage.ACCOUNT -> {
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StudentAvatar(name, large = true)
+                        StudentAvatar(name, large = true, avatarFile = s.avatarFile)
                         Text(name, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = InkDark)
                         Text("学号 ${studentId.ifBlank { "暂无信息" }}", color = InkGray, fontSize = 13.sp)
                     }
                     SettingsSection {
+                        SettingsItem("编辑昵称与头像", Icons.Outlined.Badge, "自定义显示名称与头像", divider = true) { go(ProfilePage.EDIT_PROFILE) }
                         SettingsItem("个人信息", Icons.Outlined.Person, divider = true) { go(ProfilePage.PERSONAL_INFO) }
                         SettingsItem("教务系统账户", Icons.Outlined.School) { go(ProfilePage.TEACHING_ACCOUNT) }
                     }
@@ -109,6 +127,16 @@ fun ProfileScreen(
                             enabled = !state.syncing && !state.backgroundSyncing) { confirm = "user" }
                     }
                     if (state.syncing || state.backgroundSyncing) SettingsHint("正在同步，完成后可退出当前用户")
+                }
+                ProfilePage.EDIT_PROFILE -> {
+                    EditProfilePage(
+                        nickname = s.nickname,
+                        realName = realName,
+                        avatarFile = s.avatarFile,
+                        onNickname = viewModel::setNickname,
+                        onPickAvatar = { avatarPicker = true },
+                        onClearAvatar = viewModel::clearAvatar,
+                    )
                 }
                 ProfilePage.PERSONAL_INFO -> {
                     SettingsSection {

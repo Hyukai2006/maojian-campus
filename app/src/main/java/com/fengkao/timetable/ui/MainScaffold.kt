@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -68,6 +69,7 @@ import com.fengkao.timetable.ui.glass.DampedDragAnimation
 import com.fengkao.timetable.ui.glass.GlassElevation
 import com.fengkao.timetable.ui.glass.liquidGlassSurface
 import com.fengkao.timetable.ui.glass.InteractiveHighlight
+import com.fengkao.timetable.ui.notice.NoticePage
 import com.fengkao.timetable.ui.profile.ProfileScreen
 import com.fengkao.timetable.ui.navigation.LocalPredictiveBack
 import com.fengkao.timetable.ui.navigation.LocalPageActive
@@ -104,11 +106,12 @@ object GlassBarState {
 }
 private val BarHeight = 64.dp
 private val PillHeight = 56.dp
-private const val TabsCount = 2
+private const val TabsCount = 3
 
 private val TabDefs = listOf(
     Triple(0, Icons.Outlined.CalendarMonth, "课程"),
-    Triple(1, Icons.Outlined.Person, "我的"),
+    Triple(1, Icons.Outlined.Notifications, "通知"),
+    Triple(2, Icons.Outlined.Person, "我的"),
 )
 
 /** 选项内容的按压缩放系数（拖动药丸时图标随之放大） */
@@ -149,7 +152,8 @@ fun MainScaffold(viewModel: MainViewModel) {
                 tabStateHolder.SaveableStateProvider(tab) {
                     CompositionLocalProvider(LocalPredictiveBack provides state.settings.predictiveBack, LocalPageActive provides (tab == state.selectedTab), LocalArrangeMode provides { on: Boolean -> arrangeActive = on }) {
                     when (tab) {
-                        1 -> ProfileScreen(viewModel, waterModel, showerModel, xuexitongModel)
+                        1 -> NoticePage(xuexitongModel, viewModel)
+                        2 -> ProfileScreen(viewModel, waterModel, showerModel, xuexitongModel)
                         else -> ScheduleScreen(viewModel, xuexitongModel)
                     }
                     }

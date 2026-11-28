@@ -12,10 +12,12 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -120,8 +122,33 @@ internal fun SettingsHint(text: String, error: Boolean = false) {
 }
 
 @Composable
-internal fun StudentAvatar(name: String, large: Boolean = false) {
-    Box(Modifier.size(if (large) 76.dp else 52.dp).clip(CircleShape).background(BrandGreen), contentAlignment = Alignment.Center) {
-        Text(name.trim().take(1).ifBlank { "学" }, color = Color.White, fontSize = if (large) 30.sp else 22.sp, fontWeight = FontWeight.Bold)
+internal fun StudentAvatar(name: String, large: Boolean = false, avatarFile: String = "") {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val size = if (large) 76.dp else 52.dp
+    // 头像图片按文件名缓存解码结果，避免每次重组都读盘
+    val bitmap = remember(avatarFile) {
+        com.fengkao.timetable.data.local.AvatarStore.path(context, avatarFile)
+            ?.let { runCatching { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }.getOrNull() }
+    }
+    Box(
+        Modifier.size(size).clip(CircleShape)
+            .background(if (bitmap == null) BrandGreen else Color.Transparent),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "头像",
+                modifier = Modifier.size(size).clip(CircleShape),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+        } else {
+            Text(
+                name.trim().take(1).ifBlank { "学" },
+                color = Color.White,
+                fontSize = if (large) 30.sp else 22.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }

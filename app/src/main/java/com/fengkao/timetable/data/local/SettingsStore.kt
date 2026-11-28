@@ -64,6 +64,10 @@ data class AppSettings(
     val skippedUpdateVersion: String = "",
     /** 上次检查更新的时间（毫秒），用于自动检查的频控 */
     val lastUpdateCheckAt: Long = 0L,
+    /** 自定义昵称；留空时显示教务同步到的真实姓名 */
+    val nickname: String = "",
+    /** 自定义头像文件名（存于应用私有目录 avatars/）；留空时显示姓名首字圆底 */
+    val avatarFile: String = "",
 ) {
     fun hasTermStartFor(term: TermSpec): Boolean {
         if (termStartEpochDay <= 0) return false
@@ -121,6 +125,8 @@ class SettingsStore(private val context: Context) {
         val busyBlocks = stringPreferencesKey("busy_blocks_json")
         val skippedUpdateVersion = stringPreferencesKey("skipped_update_version")
         val lastUpdateCheckAt = longPreferencesKey("last_update_check_at")
+        val nickname = stringPreferencesKey("nickname")
+        val avatarFile = stringPreferencesKey("avatar_file")
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -178,6 +184,8 @@ class SettingsStore(private val context: Context) {
                 ?: emptyList(),
             skippedUpdateVersion = p[Keys.skippedUpdateVersion].orEmpty(),
             lastUpdateCheckAt = p[Keys.lastUpdateCheckAt] ?: 0L,
+            nickname = p[Keys.nickname].orEmpty(),
+            avatarFile = p[Keys.avatarFile].orEmpty(),
         )
     }
 
@@ -255,6 +263,16 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setShowWeekend(value: Boolean) = context.dataStore.edit {
         it[Keys.showWeekend] = value
+    }
+
+    /** 设置自定义昵称（空串 = 恢复显示教务真实姓名） */
+    suspend fun setNickname(value: String) = context.dataStore.edit {
+        if (value.isBlank()) it.remove(Keys.nickname) else it[Keys.nickname] = value.trim()
+    }
+
+    /** 设置自定义头像文件名（空串 = 恢复默认首字圆底） */
+    suspend fun setAvatarFile(value: String) = context.dataStore.edit {
+        if (value.isBlank()) it.remove(Keys.avatarFile) else it[Keys.avatarFile] = value
     }
 
     suspend fun setHiddenCourses(hidden: Set<String>) = context.dataStore.edit {
