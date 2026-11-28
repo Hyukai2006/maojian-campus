@@ -30,6 +30,8 @@ class WidgetPreviewActivity : ComponentActivity() {
 
     private lateinit var slotSmall: LinearLayout
     private lateinit var slotMedium: LinearLayout
+    /** 倒数日组件预览槽（可能为空，取用时判空） */
+    private var slotCountdown: LinearLayout? = null
     private var mediumWidthDp = 360
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,6 +87,11 @@ class WidgetPreviewActivity : ComponentActivity() {
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(mediumWidthDp / 2)),
         )
 
+        // 倒数日 2×2：只用本地示例数据渲染，不读用户真实数据
+        column.addView(label("倒数日 · 2×2（示例数据）"))
+        slotCountdown = LinearLayout(this).apply { id = View.generateViewId() }
+        column.addView(slotCountdown, LinearLayout.LayoutParams(dp(180), dp(180)))
+
         renderDemo(intent?.getStringExtra("demo"))
     }
 
@@ -106,11 +113,33 @@ class WidgetPreviewActivity : ComponentActivity() {
             val weather = WidgetWeather.cached(app)
             val small = WidgetRenderer.render(this@WidgetPreviewActivity, medium = false, snap, weather, 180)
             val medium = WidgetRenderer.render(this@WidgetPreviewActivity, medium = true, snap, weather, mediumWidthDp)
+            // 倒数日：固定示例数据（今天 + 5 天），保证每次预览结果一致
+            val cdToday = java.time.LocalDate.now()
+            val cdDemo = listOf(
+                com.fengkao.timetable.data.model.CountdownDate(
+                    id = "demo",
+                    title = "期末考试周",
+                    dateEpochDay = cdToday.plusDays(5).toEpochDay(),
+                    pinToWidget = true,
+                ),
+                com.fengkao.timetable.data.model.CountdownDate(
+                    id = "demo2",
+                    title = "英语四六级考试",
+                    dateEpochDay = cdToday.plusDays(23).toEpochDay(),
+                    pinToWidget = true,
+                ),
+            )
+            val countdown = com.fengkao.timetable.widget.countdown.CountdownWidgetRenderer
+                .render(this@WidgetPreviewActivity, cdDemo, cdToday, 180)
             runOnUiThread {
                 slotSmall.removeAllViews()
                 slotMedium.removeAllViews()
+                slotCountdown?.removeAllViews()
                 slotSmall.addView(small.apply(this@WidgetPreviewActivity, slotSmall))
                 slotMedium.addView(medium.apply(this@WidgetPreviewActivity, slotMedium))
+                slotCountdown?.let {
+                    it.addView(countdown.apply(this@WidgetPreviewActivity, it))
+                }
             }
         }
     }

@@ -58,6 +58,8 @@ data class MainUiState(
     val widgetCourseKey: String? = null,
     /** 点击学习通通知 → 首页自动打开通知中心抽屉 */
     val openNoticesRequested: Boolean = false,
+    /** 点击倒数日组件 → 打开「我的」里的倒数日期管理页 */
+    val openCountdownRequested: Boolean = false,
     /** 点击笔记提醒 → 打开对应课程详情（值为课程名） */
     val noteCourseRequested: String? = null,
     val welcomeSaving: Boolean = false,
@@ -390,6 +392,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun requestOpenNotices() = _state.update { it.copy(selectedTab = 0, openNoticesRequested = true) }
 
     fun consumeOpenNotices() = _state.update { it.copy(openNoticesRequested = false) }
+
+    /** 倒数日组件点击 → 切到「我的」并打开倒数日期管理页 */
+    fun requestOpenCountdown() =
+        _state.update { it.copy(selectedTab = 2, openCountdownRequested = true) }
+
+    fun consumeOpenCountdown() =
+        _state.update { it.copy(openCountdownRequested = false) }
 
     /** 笔记提醒通知点击 → 首页打开该课程详情 */
     fun openNotesForCourse(course: String) =

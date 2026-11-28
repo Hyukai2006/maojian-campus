@@ -28,6 +28,9 @@ object WidgetUpdater {
         pushAll(context, mgr, snap, weather)
         WidgetAlarm.scheduleNext(context, snap)
 
+        // 倒数日组件：与课表组件同一趟刷新，避免重复读盘
+        pushCountdown(context, mgr)
+
         // 天气只在过期时补拉一次；拿到新值后仅重绘角标，不重复计算课表
         if (!WidgetWeather.isFresh(context)) {
             WidgetWeather.refreshAsync(context) { fresh ->
@@ -38,6 +41,38 @@ object WidgetUpdater {
                 }
             }
         }
+    }
+
+    /**
+     * 推送倒数日组件。
+     *
+     * 没有实例时直接返回，不去读 JSON、也不排闹钟 —— 大多数人没加这个组件，
+     * 每次刷新都读盘是浪费。
+     */
+    private fun pushCountdown(context: Context, mgr: AppWidgetManager) {
+        val cls = com.fengkao.timetable.widget.countdown.CountdownWidgetProvider::class.java
+        val ids = mgr.getAppWidgetIds(ComponentName(context, cls)) ?: return
+        if (ids.isEmpty()) {
+            // 组件已被移除：取消每日闹钟，避免无谓唤醒
+            runCatching { WidgetAlarm.cancelCountdownDaily(context) }
+            return
+        }
+        val items = runCatching {
+            com.fengkao.timetable.data.local.CountdownStore(context).allBlocking()
+        }.getOrDefault(emptyList())
+        val today = java.time.LocalDate.now()
+        for (id in ids) {
+            val opts = mgr.getAppWidgetOptions(id)
+            val minWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+            val maxWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH) ?: 0
+            val width = listOf(minWidth, maxWidth).filter { it > 0 }.maxOrNull() ?: 0
+            mgr.updateAppWidget(
+                id,
+                com.fengkao.timetable.widget.countdown.CountdownWidgetRenderer
+                    .render(context, items, today, width),
+            )
+        }
+        runCatching { WidgetAlarm.scheduleCountdownDaily(context) }
     }
 
     private fun pushAll(

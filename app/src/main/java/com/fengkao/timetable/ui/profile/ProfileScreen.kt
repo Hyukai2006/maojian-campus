@@ -45,6 +45,9 @@ fun ProfileScreen(
     val shower by showerModel.state.collectAsStateWithLifecycle()
     val xuexitong by xuexitongModel.state.collectAsStateWithLifecycle()
     val infoModel: ProfileInfoViewModel = composeViewModel()
+    // 倒数日的 ViewModel 提到页面级：入口卡片与管理页共用同一个实例，
+    // 否则两处各自 reload 会导致入口显示的天数滞后。
+    val countdownViewModel: com.fengkao.timetable.ui.countdown.CountdownViewModel = composeViewModel()
     val context = LocalContext.current
     val pageStateHolder = rememberSaveableStateHolder()
     var stack by rememberSaveable { mutableStateOf(listOf(ProfilePage.HOME.name)) }
@@ -83,6 +86,13 @@ fun ProfileScreen(
         else -> "当前第 $week 周 · 共 ${s.termWeeks} 周"
     }
     SettingsTheme {
+        // 倒数日组件被点击时，直接跳到倒数日期管理页
+        LaunchedEffect(state.openCountdownRequested) {
+            if (state.openCountdownRequested) {
+                stack = pushProfilePage(listOf(ProfilePage.HOME.name), ProfilePage.COUNTDOWN)
+                viewModel.consumeOpenCountdown()
+            }
+        }
         PageStack(stack, ::back) { key ->
         val page = ProfilePage.valueOf(key)
         if (page == ProfilePage.INSIGHTS) DiscoverScreen(viewModel, onBack = ::back)
@@ -108,6 +118,11 @@ fun ProfileScreen(
                             )
                         }
                         SettingsItem("同步与数据", Icons.Outlined.Sync, "教务同步、自动更新") { go(ProfilePage.SYNC) }
+                    }
+                    SettingsSection("学习工具") {
+                        com.fengkao.timetable.ui.countdown.CountdownEntry(countdownViewModel) {
+                            go(ProfilePage.COUNTDOWN)
+                        }
                     }
                     SettingsSection("学习通") { SettingsItem("学习通账户", Icons.Outlined.Notifications, "通知 · 待办") { go(ProfilePage.XUEXITONG) } }
                     SettingsSection("其他") {
@@ -206,6 +221,12 @@ fun ProfileScreen(
                 }
                 ProfilePage.WATER -> WaterAccountPage(water, waterModel) { confirm = it }
                 ProfilePage.SHOWER -> ShowerAccountPage(shower, showerModel) { confirm = it }
+                ProfilePage.COUNTDOWN -> {
+                    com.fengkao.timetable.ui.countdown.CountdownScreen(
+                        viewModel = countdownViewModel,
+                        onBack = ::back,
+                    )
+                }
                 ProfilePage.XUEXITONG -> XuexitongAccountPage(xuexitong, xuexitongModel)
                 ProfilePage.APP -> {
                     SettingsSection {

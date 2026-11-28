@@ -62,6 +62,9 @@ class MainActivity : ComponentActivity() {
             }
             com.fengkao.timetable.data.xuexitong.XuexitongNotifier.ACTION_OPEN_NOTICES ->
                 viewModel.requestOpenNotices()
+            // 倒数日组件点击 → 打开倒数日期管理页
+            WidgetClicks.ACTION_OPEN_COUNTDOWN ->
+                viewModel.requestOpenCountdown()
             com.fengkao.timetable.notify.NoteReminders.ACTION_OPEN_NOTES ->
                 intent.getStringExtra(com.fengkao.timetable.notify.NoteReminders.EXTRA_COURSE)
                     ?.takeIf { it.isNotBlank() }

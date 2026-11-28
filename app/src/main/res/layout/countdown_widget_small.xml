@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    倒数日 2×2 小组件（RemoteViews）
+    结构：徽章「倒数日」→ 大号天数 + 单位 → 标题 → 目标日期
+    配色与「下一节课」组件保持一致（w_card / w_text / w_text2 / w_text3 / w_green 等）。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:id="@+id/countdown_card"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center_vertical"
+        android:background="@drawable/w_card_bg">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingLeft="14dp"
+            android:paddingRight="14dp"
+            android:paddingTop="11dp"
+            android:paddingBottom="11dp">
+
+            <!-- 徽章行 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="20dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <LinearLayout
+                    android:id="@+id/cd_chip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingLeft="8dp"
+                    android:paddingRight="8dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:background="@drawable/w_badge_green">
+
+                    <TextView
+                        android:id="@+id/cd_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="10sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:textColor="@color/w_green"
+                        android:maxLines="1"
+                        android:text="倒数日" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <!-- 置顶角标 -->
+                <TextView
+                    android:id="@+id/cd_pin"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="10sp"
+                    android:textColor="@color/w_text3"
+                    android:maxLines="1"
+                    android:visibility="gone"
+                    android:text="置顶" />
+            </LinearLayout>
+
+            <!-- 天数区：大数字 + 单位 -->
+            <LinearLayout
+                android:id="@+id/cd_days_row"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="7dp">
+
+                <TextView
+                    android:id="@+id/cd_days"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="38sp"
+                    android:fontFamily="sans-serif"
+                    android:textStyle="bold"
+                    android:includeFontPadding="false"
+                    android:translationY="2dp"
+                    android:textColor="@color/w_green"
+                    android:maxLines="1"
+                    android:text="23" />
+
+                <TextView
+                    android:id="@+id/cd_unit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="11sp"
+                    android:textColor="@color/w_text3"
+                    android:layout_gravity="bottom"
+                    android:paddingBottom="4dp"
+                    android:layout_marginLeft="4dp"
+                    android:maxLines="1"
+                    android:text="天后" />
+            </LinearLayout>
+
+            <!-- 空状态：提示添加（无数据 / 全部过期时显示） -->
+            <LinearLayout
+                android:id="@+id/cd_empty"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/cd_empty_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="15sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textStyle="bold"
+                    android:textColor="@color/w_text"
+                    android:text="添加倒数日" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textSize="11sp"
+                    android:textColor="@color/w_text3"
+                    android:text="记录考试、假期等重要日子" />
+            </LinearLayout>
+
+            <!-- 弹性空白：把标题压到底部 -->
+            <FrameLayout
+                android:id="@+id/cd_spacer"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- 标题 -->
+            <TextView
+                android:id="@+id/cd_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="15sp"
+                android:fontFamily="sans-serif-medium"
+                android:textStyle="bold"
+                android:textColor="@color/w_text"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="期末考试周" />
+
+            <!-- 目标日期 -->
+            <TextView
+                android:id="@+id/cd_date"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textSize="11sp"
+                android:textColor="@color/w_text3"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="2026-12-22" />
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.RemoteViews
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -74,6 +75,7 @@ import com.fengkao.timetable.widget.Widget4x2Provider
 import com.fengkao.timetable.widget.WidgetData
 import com.fengkao.timetable.widget.WidgetRenderer
 import com.fengkao.timetable.widget.WidgetWeather
+import com.fengkao.timetable.widget.countdown.CountdownWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -101,21 +103,31 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var small by remember { mutableStateOf<Bitmap?>(null) }
     var medium by remember { mutableStateOf<Bitmap?>(null) }
+    var countdown by remember { mutableStateOf<Bitmap?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val app = context.applicationContext
-        val pair = withContext(Dispatchers.IO) {
-            val snap = runCatching { WidgetData.load(app) }.getOrNull()
-                ?: return@withContext null to null
+        val triple = withContext(Dispatchers.IO) {
             val weather = runCatching { WidgetWeather.cached(app) }.getOrNull()
-            val s = renderToBitmap(context, snap, weather, medium = false, w = 340, h = 340)
-            val m = renderToBitmap(context, snap, weather, medium = true, w = 680, h = 340)
-            s to m
+            val snap = runCatching { WidgetData.load(app) }.getOrNull()
+            val s = snap?.let { renderToBitmap(context, it, weather, medium = false, w = 340, h = 340) }
+            val m = snap?.let { renderToBitmap(context, it, weather, medium = true, w = 680, h = 340) }
+            // 倒数日组件用的是真实数据；没有数据时渲染器自己会画空状态
+            val items = runCatching {
+                com.fengkao.timetable.data.local.CountdownStore(app).allBlocking()
+            }.getOrDefault(emptyList())
+            val c = runCatching {
+                val rv = com.fengkao.timetable.widget.countdown.CountdownWidgetRenderer
+                    .render(context, items, java.time.LocalDate.now(), 170)
+                rvToBitmap(context, rv, 340, 340)
+            }.getOrNull()
+            Triple(s, m, c)
         }
-        small = pair.first
-        medium = pair.second
+        small = triple.first
+        medium = triple.second
+        countdown = triple.third
     }
 
     Box(Modifier.fillMaxSize().background(appBackground())) {
@@ -177,6 +189,23 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
                 narrow = false,
                 onAdd = {
                     val (ok, msg) = pin(context, Widget4x2Provider::class.java)
+                    isError = !ok
+                    message = msg
+                },
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // ---- 倒数日（2×2）----
+            WidgetCard(
+                title = "倒数日",
+                subtitle = "显示最近一个倒数日期的剩余天数",
+                sizeLabel = "2 × 2",
+                bitmap = countdown,
+                previewAspect = 1f,
+                narrow = true,
+                onAdd = {
+                    val (ok, msg) = pin(context, CountdownWidgetProvider::class.java)
                     isError = !ok
                     message = msg
                 },
@@ -330,11 +359,17 @@ private fun renderToBitmap(
     h: Int,
 ): Bitmap? = runCatching {
     val rv = WidgetRenderer.render(context, medium = medium, snap = snap, weather = weather, widthDp = w / 2)
+    rvToBitmap(context, rv, w, h)
+}.getOrNull()
+
+/** 把任意 RemoteViews 画成位图（倒数日组件复用它做预览）。 */
+private fun rvToBitmap(context: Context, rv: RemoteViews, w: Int, h: Int): Bitmap? = runCatching {
     val parent = FrameLayout(context)
     val view: View = rv.apply(context, parent)
-    val wSpec = View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
-    val hSpec = View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
-    view.measure(wSpec, hSpec)
+    view.measure(
+        View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+    )
     view.layout(0, 0, w, h)
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     view.draw(Canvas(bmp))

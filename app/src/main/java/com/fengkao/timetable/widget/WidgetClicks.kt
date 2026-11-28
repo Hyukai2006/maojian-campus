@@ -11,7 +11,11 @@ object WidgetClicks {
     const val ACTION_OPEN_COURSE = "com.fengkao.timetable.widget.OPEN_COURSE"
     const val EXTRA_COURSE_KEY = "com.fengkao.timetable.widget.EXTRA_COURSE_KEY"
 
+    /** 倒数日组件点击：打开 App 并直接进「倒数日期」管理页 */
+    const val ACTION_OPEN_COUNTDOWN = "com.fengkao.timetable.widget.OPEN_COUNTDOWN"
+
     private const val RC_OPEN_APP = 1001
+    private const val RC_OPEN_COUNTDOWN = 1002
     private const val RC_OPEN_COURSE_BASE = 2000
 
     private val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -35,6 +39,17 @@ object WidgetClicks {
             Intent(context, MainActivity::class.java)
                 .setAction(ACTION_OPEN_COURSE)
                 .putExtra(EXTRA_COURSE_KEY, courseKey)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            FLAGS,
+        )
+
+    /** 打开倒数日期管理页 */
+    fun openCountdown(context: Context): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            RC_OPEN_COUNTDOWN,
+            Intent(context, MainActivity::class.java)
+                .setAction(ACTION_OPEN_COUNTDOWN)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             FLAGS,
         )

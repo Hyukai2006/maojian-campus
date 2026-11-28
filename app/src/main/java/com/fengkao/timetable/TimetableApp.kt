@@ -13,6 +13,7 @@ import com.fengkao.timetable.data.ScheduleRepository
 import com.fengkao.timetable.data.local.ScheduleCache
 import com.fengkao.timetable.data.local.CourseChangeStore
 import com.fengkao.timetable.data.local.CourseNoteStore
+import com.fengkao.timetable.data.local.CountdownStore
 import com.fengkao.timetable.data.local.SettingsStore
 import com.fengkao.timetable.data.xuexitong.XuexitongRepository
 import kotlinx.coroutines.flow.first
@@ -26,6 +27,8 @@ class AppContainer(context: Context) {
     val cache = ScheduleCache(appContext)
     val changes = CourseChangeStore(appContext)
     val notes = CourseNoteStore(appContext)
+    /** 倒数日期（纯本地，桌面小组件复用） */
+    val countdowns = CountdownStore(appContext)
     val repository = ScheduleRepository(appContext, settings, cache, changes)
     val xuexitong = XuexitongRepository(appContext)
     // 展示本进程内最近的后台同步结果，不改变原任务或持久化结构。
