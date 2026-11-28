@@ -108,6 +108,11 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
     var isError by remember { mutableStateOf(false) }
     // 失败且可能是厂商私有权限导致时，给一个「去设置」入口
     var offerSettings by remember { mutableStateOf(false) }
+    // 桌面是否支持 requestPinAppWidget（部分国产 ROM 直接不支持）
+    val pinSupported = remember {
+        val mgr = context.getSystemService(AppWidgetManager::class.java)
+        mgr != null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mgr.isRequestPinAppWidgetSupported)
+    }
 
     LaunchedEffect(Unit) {
         val app = context.applicationContext
@@ -164,57 +169,34 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
                 color = InkGray, fontSize = 13.sp, lineHeight = 19.sp,
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
 
-            WidgetCard(
-                title = "下一节课",
-                subtitle = "一眼看到下一节课、倒计时和教室",
-                sizeLabel = "2 × 2",
-                bitmap = small,
-                previewAspect = 1f,
-                narrow = true,
-                onAdd = {
-                    val r = pin(context, Widget2x2Provider::class.java)
-                    isError = !r.ok
-                    message = r.message
-                    offerSettings = r.offerSettings
-                },
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            WidgetCard(
-                title = "下一节课 · 今日概览",
-                subtitle = "下一节课倒计时，附今日课程时间轴",
-                sizeLabel = "4 × 2",
-                bitmap = medium,
-                previewAspect = 2f,
-                narrow = false,
-                onAdd = {
-                    val r = pin(context, Widget4x2Provider::class.java)
-                    isError = !r.ok
-                    message = r.message
-                    offerSettings = r.offerSettings
-                },
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            // ---- 倒数日（2×2）----
-            WidgetCard(
-                title = "倒数日",
-                subtitle = "显示最近一个倒数日期的剩余天数",
-                sizeLabel = "2 × 2",
-                bitmap = countdown,
-                previewAspect = 1f,
-                narrow = true,
-                onAdd = {
-                    val r = pin(context, CountdownWidgetProvider::class.java)
-                    isError = !r.ok
-                    message = r.message
-                    offerSettings = r.offerSettings
-                },
-            )
+            // 桌面是否支持一键添加：先把结论摆在最上面，
+            // 避免用户点完按钮却看不到任何变化（提示原本在页面最底部，屏幕外）。
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(if (pinSupported) BrandGreenSoft else Color(0x22E8890C))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (pinSupported) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
+                    null,
+                    tint = if (pinSupported) BrandGreen else Color(0xFFB26A00),
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    if (pinSupported) {
+                        "你的桌面支持一键添加，点下面按钮即可"
+                    } else {
+                        "你的桌面不支持一键添加，请按页面下方「手动添加」三步操作"
+                    },
+                    color = if (pinSupported) InkDark else Color(0xFFB26A00),
+                    fontSize = 12.sp, lineHeight = 17.sp,
+                    modifier = Modifier.weight(1f),
+                )
+            }
 
             message?.let { msg ->
                 Spacer(Modifier.height(14.dp))
@@ -260,6 +242,77 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
                     }
                 }
             }
+
+
+            Spacer(Modifier.height(20.dp))
+
+            WidgetCard(
+                title = "下一节课",
+                subtitle = "一眼看到下一节课、倒计时和教室",
+                sizeLabel = "2 × 2",
+                bitmap = small,
+                previewAspect = 1f,
+                narrow = true,
+                onAdd = {
+                    val r = pin(context, Widget2x2Provider::class.java)
+                    isError = !r.ok
+                    message = r.message
+                    offerSettings = r.offerSettings
+                    // 立即弹一个 Toast：页面较长，只靠页面内提示容易以为没反应
+                    android.widget.Toast.makeText(
+                        context,
+                        if (r.ok) "已发送添加请求，请看桌面" else r.message,
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                },
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            WidgetCard(
+                title = "下一节课 · 今日概览",
+                subtitle = "下一节课倒计时，附今日课程时间轴",
+                sizeLabel = "4 × 2",
+                bitmap = medium,
+                previewAspect = 2f,
+                narrow = false,
+                onAdd = {
+                    val r = pin(context, Widget4x2Provider::class.java)
+                    isError = !r.ok
+                    message = r.message
+                    offerSettings = r.offerSettings
+                    // 立即弹一个 Toast：页面较长，只靠页面内提示容易以为没反应
+                    android.widget.Toast.makeText(
+                        context,
+                        if (r.ok) "已发送添加请求，请看桌面" else r.message,
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                },
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // ---- 倒数日（2×2）----
+            WidgetCard(
+                title = "倒数日",
+                subtitle = "显示最近一个倒数日期的剩余天数",
+                sizeLabel = "2 × 2",
+                bitmap = countdown,
+                previewAspect = 1f,
+                narrow = true,
+                onAdd = {
+                    val r = pin(context, CountdownWidgetProvider::class.java)
+                    isError = !r.ok
+                    message = r.message
+                    offerSettings = r.offerSettings
+                    // 立即弹一个 Toast：页面较长，只靠页面内提示容易以为没反应
+                    android.widget.Toast.makeText(
+                        context,
+                        if (r.ok) "已发送添加请求，请看桌面" else r.message,
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                },
+            )
 
             Spacer(Modifier.height(20.dp))
 
