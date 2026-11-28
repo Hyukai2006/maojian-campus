@@ -104,7 +104,7 @@ fun ProfileScreen(
                         SettingsItem("课程表设置", Icons.Outlined.CalendarMonth, "学期、上课时间、显示设置", divider = true) { go(ProfilePage.SCHEDULE) }
                         SettingsItem("桌面组件", Icons.Outlined.Widgets, "把「下一节课」放到桌面", divider = true) {
                             context.startActivity(
-                                android.content.Intent(context, com.fengkao.timetable.widget.WidgetGalleryActivity::class.java)
+                                android.content.Intent(context, com.fengkao.timetable.ui.widget.WidgetGalleryActivity::class.java)
                             )
                         }
                         SettingsItem("同步与数据", Icons.Outlined.Sync, "教务同步、自动更新") { go(ProfilePage.SYNC) }

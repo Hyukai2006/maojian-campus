@@ -1,0 +1,363 @@
+package com.fengkao.timetable.ui.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.fengkao.timetable.ui.glass.liquidPress
+import com.fengkao.timetable.ui.theme.BrandGreen
+import com.fengkao.timetable.ui.theme.BrandGreenSoft
+import com.fengkao.timetable.ui.theme.CardWhite
+import com.fengkao.timetable.ui.theme.Hairline
+import com.fengkao.timetable.ui.theme.InkDark
+import com.fengkao.timetable.ui.theme.InkGray
+import com.fengkao.timetable.ui.theme.InkMid
+import com.fengkao.timetable.ui.theme.IsDark
+import com.fengkao.timetable.ui.theme.TimetableTheme
+import com.fengkao.timetable.ui.theme.appBackground
+import com.fengkao.timetable.widget.Widget2x2Provider
+import com.fengkao.timetable.widget.Widget4x2Provider
+import com.fengkao.timetable.widget.WidgetData
+import com.fengkao.timetable.widget.WidgetRenderer
+import com.fengkao.timetable.widget.WidgetWeather
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * 桌面组件页（Compose）。
+ *
+ * 两件事：
+ * 1. 预览：用与桌面完全相同的渲染管线（WidgetRenderer）把 RemoteViews 画成
+ *    位图，所见即桌面所得；
+ * 2. 添加：requestPinAppWidget 在不少国产 ROM 上被裁掉或静默失败，
+ *    所以先检测支持性，失败时明确告知手动路径，避免"点了没反应"。
+ */
+class WidgetGalleryActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            TimetableTheme { WidgetGalleryScreen(onBack = { finish() }) }
+        }
+    }
+}
+
+@Composable
+private fun WidgetGalleryScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var small by remember { mutableStateOf<Bitmap?>(null) }
+    var medium by remember { mutableStateOf<Bitmap?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val app = context.applicationContext
+        val pair = withContext(Dispatchers.IO) {
+            val snap = runCatching { WidgetData.load(app) }.getOrNull()
+                ?: return@withContext null to null
+            val weather = runCatching { WidgetWeather.cached(app) }.getOrNull()
+            val s = renderToBitmap(context, snap, weather, medium = false, w = 340, h = 340)
+            val m = renderToBitmap(context, snap, weather, medium = true, w = 680, h = 340)
+            s to m
+        }
+        small = pair.first
+        medium = pair.second
+    }
+
+    Box(Modifier.fillMaxSize().background(appBackground())) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .navigationBarsPadding(),
+        ) {
+            Spacer(Modifier.height(6.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(38.dp).clip(CircleShape)
+                        .liquidPress(pressedScale = 0.9f) { onBack() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack, "返回",
+                        tint = InkDark, modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text("桌面组件", color = InkDark, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "把「下一节课」放到桌面，不打开 App 也能看到课表与倒计时",
+                color = InkGray, fontSize = 13.sp, lineHeight = 19.sp,
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            WidgetCard(
+                title = "下一节课",
+                subtitle = "一眼看到下一节课、倒计时和教室",
+                sizeLabel = "2 × 2",
+                bitmap = small,
+                previewAspect = 1f,
+                narrow = true,
+                onAdd = {
+                    val (ok, msg) = pin(context, Widget2x2Provider::class.java)
+                    isError = !ok
+                    message = msg
+                },
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            WidgetCard(
+                title = "下一节课 · 今日概览",
+                subtitle = "下一节课倒计时，附今日课程时间轴",
+                sizeLabel = "4 × 2",
+                bitmap = medium,
+                previewAspect = 2f,
+                narrow = false,
+                onAdd = {
+                    val (ok, msg) = pin(context, Widget4x2Provider::class.java)
+                    isError = !ok
+                    message = msg
+                },
+            )
+
+            message?.let { msg ->
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isError) Color(0x33C0392B)
+                            else if (IsDark) Color(0x330B7A6B) else Color(0xFFE6F2EF)
+                        )
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    Icon(
+                        if (isError) Icons.Outlined.Info else Icons.Outlined.CheckCircle,
+                        null,
+                        tint = if (isError) Color(0xFFD64541) else BrandGreen,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        msg,
+                        color = if (isError) Color(0xFFD64541) else InkDark,
+                        fontSize = 12.5.sp, lineHeight = 18.sp,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(CardWhite).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Widgets, null, tint = BrandGreen, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("手动添加", color = InkDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    "如果按钮没反应，说明你的桌面不支持一键添加，请这样做：",
+                    color = InkMid, fontSize = 12.5.sp, lineHeight = 19.sp,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StepRow("1", "长按桌面空白处")
+                    StepRow("2", "选择「小组件 / 插件 / 窗口小工具」")
+                    StepRow("3", "找到「茂健校园」，拖动「下一节课」到桌面")
+                }
+            }
+
+            Spacer(Modifier.height(26.dp))
+        }
+    }
+}
+
+@Composable
+private fun StepRow(index: String, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(19.dp).clip(CircleShape).background(BrandGreenSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(index, color = BrandGreen, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(text, color = InkMid, fontSize = 12.5.sp, lineHeight = 18.sp)
+    }
+}
+
+@Composable
+private fun WidgetCard(
+    title: String,
+    subtitle: String,
+    sizeLabel: String,
+    bitmap: Bitmap?,
+    previewAspect: Float,
+    narrow: Boolean,
+    onAdd: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(CardWhite).padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = InkDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(3.dp))
+                Text(subtitle, color = InkGray, fontSize = 12.sp, lineHeight = 17.sp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .background(BrandGreenSoft)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(sizeLabel, color = BrandGreen, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+
+        Spacer(Modifier.height(13.dp))
+
+        Box(
+            Modifier
+                .then(if (narrow) Modifier.fillMaxWidth(0.52f) else Modifier.fillMaxWidth())
+                .aspectRatio(previewAspect)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (IsDark) Color(0xFF131317) else Color(0xFFEFF1F4)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "$title 预览",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            } else {
+                Text("预览加载中…", color = InkGray, fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
+        }
+
+        Spacer(Modifier.height(13.dp))
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(13.dp))
+                .background(Brush.horizontalGradient(listOf(BrandGreen, Color(0xFF0A6C5E))))
+                .liquidPress(pressedScale = 0.97f, onClick = onAdd)
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Add, null, tint = Color.White, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(5.dp))
+            Text("添加到桌面", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** 用与桌面一致的渲染管线把 RemoteViews 画成位图。 */
+private fun renderToBitmap(
+    context: Context,
+    snap: com.fengkao.timetable.widget.WidgetSnapshot,
+    weather: com.fengkao.timetable.widget.WidgetWeather.Info?,
+    medium: Boolean,
+    w: Int,
+    h: Int,
+): Bitmap? = runCatching {
+    val rv = WidgetRenderer.render(context, medium = medium, snap = snap, weather = weather, widthDp = w / 2)
+    val parent = FrameLayout(context)
+    val view: View = rv.apply(context, parent)
+    val wSpec = View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
+    val hSpec = View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+    view.measure(wSpec, hSpec)
+    view.layout(0, 0, w, h)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    view.draw(Canvas(bmp))
+    bmp
+}.getOrNull()
+
+/** 尝试一键添加；返回 (成功?, 给用户的提示)。 */
+private fun pin(context: Context, cls: Class<*>): Pair<Boolean, String> {
+    val mgr = context.getSystemService(AppWidgetManager::class.java)
+        ?: return false to "系统不支持桌面组件"
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !mgr.isRequestPinAppWidgetSupported) {
+        return false to "你的桌面不支持一键添加，请用下方「手动添加」方式"
+    }
+
+    return try {
+        val ok = mgr.requestPinAppWidget(ComponentName(context, cls), null, null)
+        if (ok) {
+            true to "已发送添加请求，请在桌面弹出的确认框点「添加」"
+        } else {
+            false to "桌面没有接受添加请求，请用下方「手动添加」方式"
+        }
+    } catch (e: Exception) {
+        false to "添加失败（${e.javaClass.simpleName}），请用下方「手动添加」方式"
+    }
+}

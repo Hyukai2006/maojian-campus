@@ -67,7 +67,7 @@
 
         <!-- 我的 → 桌面组件：预览 + 一键添加到桌面 -->
         <activity
-            android:name=".widget.WidgetGalleryActivity"
+            android:name=".ui.widget.WidgetGalleryActivity"
             android:exported="false"
             android:label="桌面组件" />
 
