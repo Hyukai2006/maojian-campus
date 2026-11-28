@@ -187,9 +187,17 @@ class QuestionGraderTest {
     }
 
     @Test
-    fun `答案为空不可入库`() {
+    fun `没有答案也能入库`() {
+        // 很多资料只有题目没答案：必须保留，让用户稍后补充
         val q = Question(stem = "题", options = listOf("A", "B"), answer = emptyList())
-        assertFalse(q.isValidForBank())
+        assertTrue(q.isValidForBank())
+        assertFalse(q.hasAnswer)
+    }
+
+    @Test
+    fun `有答案时hasAnswer为真`() {
+        val q = Question(stem = "题", options = listOf("A", "B"), answer = listOf(0))
+        assertTrue(q.hasAnswer)
     }
 
     @Test

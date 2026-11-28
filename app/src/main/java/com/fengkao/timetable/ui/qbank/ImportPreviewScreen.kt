@@ -247,8 +247,9 @@ private fun PreviewRow(index: Int, q: Question, onEdit: () -> Unit, onRemove: ()
         }
         Text(q.stem, color = InkDark, fontSize = 13.5.sp, lineHeight = 19.sp, maxLines = 3)
         Text(
-            "答案：${QuestionGrader.lettersOf(q.answer).ifBlank { "未识别" }}",
-            color = if (q.answer.isEmpty()) WarnAmber else BrandGreen,
+            if (q.hasAnswer) "答案：${QuestionGrader.lettersOf(q.answer)}"
+            else "答案：未识别（可入库，稍后补充）",
+            color = if (q.hasAnswer) BrandGreen else WarnAmber,
             fontSize = 11.5.sp,
         )
     }

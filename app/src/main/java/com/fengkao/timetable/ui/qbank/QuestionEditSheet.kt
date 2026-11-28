@@ -93,7 +93,8 @@ fun QuestionEditSheet(
 
     val isJudge = type == QuestionType.JUDGE
     val effective = if (isJudge) QuestionType.JUDGE_OPTIONS else options.toList()
-    val canSave = stem.isNotBlank() && effective.count { it.isNotBlank() } >= 2 && answers.isNotEmpty()
+    // 答案允许留空：题干和选项齐全就能保存，答案之后再补
+    val canSave = stem.isNotBlank() && effective.count { it.isNotBlank() } >= 2
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -165,7 +166,7 @@ fun QuestionEditSheet(
             )
 
             // ---- 选项 ----
-            Text("选项（点左侧圆圈设正确答案）", color = InkMid, fontSize = 13.sp)
+            Text("选项（点左侧圆圈设正确答案，可留空稍后补）", color = InkMid, fontSize = 13.sp)
             effective.forEachIndexed { index, text ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val picked = answers.contains(index)

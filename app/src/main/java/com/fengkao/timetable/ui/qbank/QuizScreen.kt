@@ -129,7 +129,7 @@ fun QuizScreen(
 
                     // 解析
                     if (state.submitted) {
-                        ExplanationCard(q, state.lastCorrect)
+                        ExplanationCard(q, state.lastCorrect, state.lastNoAnswer)
                         if (q.type == QuestionType.MULTIPLE) {
                             Spacer(Modifier.height(2.dp))
                         }
@@ -234,22 +234,38 @@ private fun OptionRow(
 }
 
 @Composable
-private fun ExplanationCard(q: Question, correct: Boolean) {
+private fun ExplanationCard(q: Question, correct: Boolean, noAnswer: Boolean = false) {
+    // 没有答案的题：用中性色，不判对错
+    val accent = when {
+        noAnswer -> InkMid
+        correct -> CorrectGreen
+        else -> WrongRed
+    }
+    val bg = when {
+        noAnswer -> InkMid.copy(alpha = 0.08f)
+        correct -> CorrectGreen.copy(alpha = 0.10f)
+        else -> WrongRed.copy(alpha = 0.08f)
+    }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-            .background(if (correct) CorrectGreen.copy(alpha = 0.10f) else WrongRed.copy(alpha = 0.08f))
+            .background(bg)
             .padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (correct) "回答正确" else "回答错误",
-                color = if (correct) CorrectGreen else WrongRed,
+                when {
+                    noAnswer -> "本题暂无答案"
+                    correct -> "回答正确"
+                    else -> "回答错误"
+                },
+                color = accent,
                 fontSize = 14.sp, fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                "正确答案：${QuestionGrader.lettersOf(q.answer)}",
+                if (noAnswer) "可到题库里补上答案后再练"
+                else "正确答案：${QuestionGrader.lettersOf(q.answer)}",
                 color = InkMid, fontSize = 12.5.sp,
             )
         }

@@ -36,12 +36,21 @@ data class Question(
         return answer.isNotEmpty() && answer.all { it in 0 until n }
     }
 
-    /** 能否入库：题干非空 + 选项够数 + 答案有效 */
+    /** 是否已经有答案；没有答案的题可以入库，但不能判对错 */
+    val hasAnswer: Boolean get() = isAnswerValid()
+
+    /**
+     * 能否入库：题干非空 + 选项够数 + 答案要么为空、要么有效。
+     *
+     * 答案允许为空 —— 很多资料只有题目没有答案，这种情况应当保留题目、
+     * 让用户之后补充，而不是导入时直接丢掉。
+     */
     fun isValidForBank(): Boolean {
         if (stem.isBlank()) return false
         val n = effectiveOptions().size
         if (n < 2) return false
-        return isAnswerValid()
+        // 有答案时必须全部落在选项范围内；没有答案则放行
+        return answer.isEmpty() || isAnswerValid()
     }
 }
 

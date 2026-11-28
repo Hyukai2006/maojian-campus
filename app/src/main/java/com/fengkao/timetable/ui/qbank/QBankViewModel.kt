@@ -52,6 +52,8 @@ data class QuizState(
     /** 是否已提交（显示判定与解析） */
     val submitted: Boolean = false,
     val lastCorrect: Boolean = false,
+    /** 本题没有答案：只记「已作答」，不判对错、不计入正确率 */
+    val lastNoAnswer: Boolean = false,
     /** 本轮答对数 */
     val correctCount: Int = 0,
     /** 本轮已答题数 */
@@ -198,10 +200,18 @@ class QBankViewModel(app: Application) : AndroidViewModel(app) {
         if (q.submitted) return
         val cur = q.current ?: return
         if (q.selected.isEmpty()) return
+
+        // 没有答案的题：只记「已作答」，不判对错、不计入正确率
+        if (!cur.hasAnswer) {
+            _quiz.value = q.copy(submitted = true, lastNoAnswer = true)
+            return
+        }
+
         val correct = QuestionGrader.isCorrect(cur.answer, q.selected)
         _quiz.value = q.copy(
             submitted = true,
             lastCorrect = correct,
+            lastNoAnswer = false,
             correctCount = q.correctCount + if (correct) 1 else 0,
             answeredCount = q.answeredCount + 1,
         )
@@ -218,7 +228,13 @@ class QBankViewModel(app: Application) : AndroidViewModel(app) {
         _quiz.value = if (nextIndex >= q.order.size) {
             q.copy(finished = true)
         } else {
-            q.copy(index = nextIndex, selected = emptyList(), submitted = false, lastCorrect = false)
+            q.copy(
+                index = nextIndex,
+                selected = emptyList(),
+                submitted = false,
+                lastCorrect = false,
+                lastNoAnswer = false,
+            )
         }
     }
 

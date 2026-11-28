@@ -169,9 +169,10 @@ object QuestionImporter {
             )
 
             if (stem.isBlank()) warnings += "第 ${index + 1} 题没有题干，已跳过"
-            else if (options.size < 2) warnings += "第 ${index + 1} 题选项不足 2 个：${stem.take(20)}"
-            else if (answer.isEmpty()) warnings += "第 ${index + 1} 题没有识别到答案：${stem.take(20)}"
-            else if (!q.isAnswerValid()) warnings += "第 ${index + 1} 题答案超出选项范围：${stem.take(20)}"
+            else if (options.size < 2) warnings += "第 ${index + 1} 题选项不足 2 个，已跳过：${stem.take(20)}"
+            // 没有答案不丢题：保留下来，提示用户到预览页补充
+            else if (answer.isEmpty()) warnings += "第 ${index + 1} 题没有识别到答案，已保留，可在预览页补充：${stem.take(20)}"
+            else if (!q.isAnswerValid()) warnings += "第 ${index + 1} 题答案超出选项范围，已按无答案保留：${stem.take(20)}"
 
             if (q.isValidForBank()) questions += q
         }

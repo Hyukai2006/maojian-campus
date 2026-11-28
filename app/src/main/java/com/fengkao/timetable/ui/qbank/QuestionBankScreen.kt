@@ -360,6 +360,15 @@ private fun QuestionRow(q: Question, onClick: () -> Unit, onLongPress: () -> Uni
         ) {
             Text(QuestionType.label(q.type), color = BrandGreen, fontSize = 10.sp)
         }
+        if (!q.hasAnswer) {
+            Spacer(Modifier.width(5.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0x22E8890C))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            ) {
+                Text("无答案", color = Color(0xFFB26A00), fontSize = 10.sp)
+            }
+        }
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
             Text(q.stem, color = InkDark, fontSize = 13.5.sp, maxLines = 2, lineHeight = 19.sp)
