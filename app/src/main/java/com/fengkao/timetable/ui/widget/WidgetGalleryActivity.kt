@@ -247,6 +247,30 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
 
+            Spacer(Modifier.height(16.dp))
+
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(CardWhite).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Widgets, null, tint = BrandGreen, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("手动添加", color = InkDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    "很多手机（小米/华为/OPPO/vivo 等）不支持一键添加，用这个方式一定能加上：",
+                    color = InkMid, fontSize = 12.5.sp, lineHeight = 19.sp,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StepRow("1", "长按桌面空白处")
+                    StepRow("2", "选择「小组件 / 插件 / 窗口小工具」")
+                    StepRow("3", "找到「茂健校园」，拖动「下一节课」到桌面")
+                }
+            }
+
+
             WidgetCard(
                 title = "下一节课",
                 subtitle = "一眼看到下一节课、倒计时和教室",
@@ -356,29 +380,6 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
                         "其它品牌：设置 → 应用 → 茂健校园 → 权限，找「桌面快捷方式 / 创建桌面快捷方式」",
                     color = InkGray, fontSize = 11.5.sp, lineHeight = 17.sp,
                 )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                    .background(CardWhite).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Widgets, null, tint = BrandGreen, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text("手动添加", color = InkDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Text(
-                    "如果按钮没反应，说明你的桌面不支持一键添加，请这样做：",
-                    color = InkMid, fontSize = 12.5.sp, lineHeight = 19.sp,
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StepRow("1", "长按桌面空白处")
-                    StepRow("2", "选择「小组件 / 插件 / 窗口小工具」")
-                    StepRow("3", "找到「茂健校园」，拖动「下一节课」到桌面")
-                }
             }
 
             Spacer(Modifier.height(26.dp))

@@ -72,14 +72,14 @@ fun CountdownEditSheet(
     onDelete: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var title by rememberSaveable { mutableStateOf(initial.title) }
-    var note by rememberSaveable { mutableStateOf(initial.note) }
-    var colorKey by rememberSaveable { mutableStateOf(initial.colorKey) }
-    var pinToWidget by rememberSaveable { mutableStateOf(initial.pinToWidget) }
-    var pinned by rememberSaveable { mutableStateOf(initial.pinned) }
+    var title by rememberSaveable(initial) { mutableStateOf(initial.title) }
+    var note by rememberSaveable(initial) { mutableStateOf(initial.note) }
+    var colorKey by rememberSaveable(initial) { mutableStateOf(initial.colorKey) }
+    var pinToWidget by rememberSaveable(initial) { mutableStateOf(initial.pinToWidget) }
+    var pinned by rememberSaveable(initial) { mutableStateOf(initial.pinned) }
     // null = 未设置日期（与 dateEpochDay = 0 对应）
-    var picked by remember { mutableStateOf(initial.date) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var picked by remember(initial) { mutableStateOf(initial.date) }
+    var showDatePicker by remember(initial) { mutableStateOf(false) }
 
     val canSave = title.isNotBlank()
     val isNew = initial.title.isBlank()
@@ -104,6 +104,34 @@ fun CountdownEditSheet(
                 color = InkDark, fontSize = 19.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
             )
+
+            if (showDatePicker) {
+                // 内联日期选择：不在底部弹窗之上再叠一个系统对话框。
+                // 部分机型上对话框会被弹窗盖住，表现为「点了日期没反应 / 层级错乱」。
+                val initialMillis = (picked ?: LocalDate.now()).toEpochDay() * 86_400_000L
+                val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+                DatePicker(
+                    state = pickerState,
+                    title = { Text("选择目标日期", modifier = Modifier.padding(16.dp)) },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(
+                        onClick = { showDatePicker = false },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("取消", color = InkMid) }
+                    TextButton(
+                        onClick = {
+                            pickerState.selectedDateMillis?.let {
+                                picked = LocalDate.ofEpochDay(it / 86_400_000L)
+                            }
+                            showDatePicker = false
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("确定", color = BrandGreen, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            } else {
 
             // ---- 标题（必填）----
             OutlinedTextField(
@@ -224,28 +252,7 @@ fun CountdownEditSheet(
                     )
                 }
             }
-        }
-    }
-
-    // ---- 日期选择器 ----
-    if (showDatePicker) {
-        val initialMillis = (picked ?: LocalDate.now()).toEpochDay() * 86_400_000L
-        val picker = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    picker.selectedDateMillis?.let {
-                        picked = LocalDate.ofEpochDay(it / 86_400_000L)
-                    }
-                    showDatePicker = false
-                }) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
-            },
-        ) {
-            DatePicker(picker, title = { Text("选择目标日期", modifier = Modifier.padding(16.dp)) })
+            }   // end else（原表单）
         }
     }
 }

@@ -59,6 +59,9 @@ import com.fengkao.timetable.ui.theme.InkMid
  *
  * 判断题的选项固定为「正确 / 错误」，不需要用户填，避免出现
  * 「判断题却填了 4 个选项」这种脏数据。
+ *
+ * 注意：所有 rememberSaveable 都以 [initial] 作为 key。
+ * 否则「先编辑 A 再新增」时，弹窗会带着 A 的内容不放（状态串味）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,13 +76,13 @@ fun QuestionEditSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var type by rememberSaveable { mutableStateOf(initial.type.ifBlank { QuestionType.SINGLE }) }
-    var stem by rememberSaveable { mutableStateOf(initial.stem) }
-    var explanation by rememberSaveable { mutableStateOf(initial.explanation) }
-    var course by rememberSaveable { mutableStateOf(initial.course) }
-    var tagsText by rememberSaveable { mutableStateOf(initial.tags.joinToString(" ")) }
+    var type by rememberSaveable(initial) { mutableStateOf(initial.type.ifBlank { QuestionType.SINGLE }) }
+    var stem by rememberSaveable(initial) { mutableStateOf(initial.stem) }
+    var explanation by rememberSaveable(initial) { mutableStateOf(initial.explanation) }
+    var course by rememberSaveable(initial) { mutableStateOf(initial.course) }
+    var tagsText by rememberSaveable(initial) { mutableStateOf(initial.tags.joinToString(" ")) }
 
-    val options = remember {
+    val options = remember(initial) {
         mutableStateListOf<String>().apply {
             if (initial.type == QuestionType.JUDGE) {
                 addAll(QuestionType.JUDGE_OPTIONS)
@@ -88,8 +91,8 @@ fun QuestionEditSheet(
             }
         }
     }
-    val answers = remember { mutableStateListOf<Int>().apply { addAll(initial.answer) } }
-    var courseExpanded by remember { mutableStateOf(false) }
+    val answers = remember(initial) { mutableStateListOf<Int>().apply { addAll(initial.answer) } }
+    var courseExpanded by remember(initial) { mutableStateOf(false) }
 
     val isJudge = type == QuestionType.JUDGE
     val effective = if (isJudge) QuestionType.JUDGE_OPTIONS else options.toList()
