@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -316,6 +317,49 @@ private fun WidgetGalleryScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
 
+            // ---- 跳系统设置（常驻入口，不依赖上一次添加是否失败）----
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(CardWhite).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Settings, null, tint = BrandGreen, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("去系统设置开启权限", color = InkDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    "一键添加被拦截，通常是系统里的「桌面快捷方式」权限没打开。\n" +
+                        "这个开关没有系统弹窗可申请，只能手动开——点下面按钮直接跳过去。",
+                    color = InkMid, fontSize = 12.5.sp, lineHeight = 19.sp,
+                )
+                SettingsJumpButton("打开应用权限设置（推荐）") {
+                    val ok = com.fengkao.timetable.data.permission.AppPermissions
+                        .openWidgetPermissionSettings(context)
+                    android.widget.Toast.makeText(
+                        context,
+                        if (ok) "已打开设置，请找到「桌面快捷方式」并允许"
+                        else "这台手机没有可跳转的权限页，请手动进 设置 → 应用 → 茂健校园 → 权限",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+                SettingsJumpButton("打开应用详情页", secondary = true) {
+                    com.fengkao.timetable.data.permission.AppPermissions.openAppSettings(context)
+                    android.widget.Toast.makeText(
+                        context,
+                        "请点「权限」→ 找到「桌面快捷方式」并允许",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+                Text(
+                    "小米/HyperOS：设置 → 应用设置 → 应用管理 → 茂健校园 → 权限管理 → 桌面快捷方式\n" +
+                        "其它品牌：设置 → 应用 → 茂健校园 → 权限，找「桌面快捷方式 / 创建桌面快捷方式」",
+                    color = InkGray, fontSize = 11.5.sp, lineHeight = 17.sp,
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                     .background(CardWhite).padding(16.dp),
@@ -505,6 +549,31 @@ private fun pin(context: Context, cls: Class<*>): PinResult {
             false,
             "添加失败（${e.javaClass.simpleName}）。可去系统设置检查「桌面快捷方式」权限",
             offerSettings = true,
+        )
+    }
+}
+
+/** 设置跳转按钮：主按钮用品牌色实心，次按钮用浅色描边 */
+@Composable
+private fun SettingsJumpButton(
+    text: String,
+    secondary: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (secondary) BrandGreenSoft else BrandGreen)
+            .liquidPress(pressedScale = 0.98f, onClick = onClick)
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (secondary) BrandGreen else Color.White,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }

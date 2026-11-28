@@ -110,34 +110,44 @@ object AppPermissions {
      * 没开时调用会**静默返回 false**，用户只看到"点了没反应"。
      * 这不是标准权限，没有运行时申请接口，只能把用户带到设置页。
      *
-     * 依次尝试：MIUI 权限编辑页 → 应用详情页 → 系统设置首页。
+     * 依次尝试多个候选入口，返回是否成功打开了某一页。
      */
-    fun openWidgetPermissionSettings(context: Context) {
+    fun openWidgetPermissionSettings(context: Context): Boolean {
         val pkg = context.packageName
         val candidates = buildList {
-            // MIUI / HyperOS 的应用权限编辑页（可看到「桌面快捷方式」开关）
+            // 1. MIUI / HyperOS 的应用权限编辑页（能直接看到「桌面快捷方式」）
             add(
                 Intent("miui.intent.action.APP_PERM_EDITOR")
                     .putExtra("extra_pkgname", pkg)
             )
-            // 部分 ROM 的权限管理页
+            // 2. 小米新版权限中心
             add(
-                Intent("android.intent.action.MANAGE_APP_PERMISSIONS")
-                    .putExtra(Intent.EXTRA_PACKAGE_NAME, pkg)
+                Intent("miui.intent.action.OP_AUTO_START")
+                    .putExtra("extra_package", pkg)
             )
-            // 通用兜底：应用详情页
+            // 3. EMUI / HarmonyOS 权限页
+            add(
+                Intent("com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity")
+            )
+            // 4. OPPO / ColorOS 权限页
+            add(Intent("com.coloros.safecenter.permission.startup.StartupAppListActivity"))
+            // 5. vivo / OriginOS
+            add(Intent("com.vivo.permissionmanager.activity.BgStartUpManagerActivity"))
+            // 6. 标准：本应用权限管理页
             add(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                     .setData(Uri.fromParts("package", pkg, null))
             )
+            // 7. 最后兜底：系统设置首页
             add(Intent(Settings.ACTION_SETTINGS))
         }
         for (intent in candidates) {
             val ok = runCatching {
                 context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }.isSuccess
-            if (ok) return
+            if (ok) return true
         }
+        return false
     }
 
     /** 是否是小米系（提示文案更精准） */
