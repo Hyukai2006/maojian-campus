@@ -8,7 +8,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** 一个 GitHub Release 里我们关心的字段。 */
+/** 一个 Release 里我们关心的字段。 */
 data class UpdateInfo(
     /** 去掉前缀 v 的版本号，如 1.2.0 */
     val version: String,
@@ -25,13 +25,16 @@ data class UpdateInfo(
 )
 
 /**
- * 检查更新：读 GitHub 的 releases/latest。
+ * 检查更新：读 Gitee 的 releases/latest。
+ *
+ * 为什么用 Gitee 而不是 GitHub：本项目面向国内校园分发，GitHub 在国内
+ * 访问经常超时，Gitee 的下载与接口都快得多。
  *
  * 用 `/releases/latest` 而不是列表接口 —— 它本身就排除了 draft 和 prerelease，
  * 不会把测试版推给普通用户。
  */
 class UpdateChecker(
-    private val apiBase: String = "https://api.github.com",
+    private val apiBase: String = "https://gitee.com/api/v5",
     private val owner: String = com.fengkao.timetable.BuildConfig.UPDATE_REPO_OWNER,
     private val repo: String = com.fengkao.timetable.BuildConfig.UPDATE_REPO_NAME,
     private val currentVersion: String,
@@ -49,7 +52,7 @@ class UpdateChecker(
         runCatching {
             val request = Request.Builder()
                 .url("$apiBase/repos/$owner/$repo/releases/latest")
-                .header("Accept", "application/vnd.github+json")
+                .header("Accept", "application/json")
                 .header("User-Agent", "maojian-android/$currentVersion")
                 .build()
             val body = http.newCall(request).execute().use { response ->
@@ -64,7 +67,9 @@ class UpdateChecker(
                 }
                 response.body?.string().orEmpty()
             }
-            val json = JSONObject(body)
+            // Gitee 在没有发布过版本时可能返回 null 或空对象
+            val json = runCatching { JSONObject(body) }.getOrNull()
+                ?: throw IOException("还没有发布过版本")
             val tag = json.optString("tag_name").ifBlank { json.optString("name") }
             val version = normalizeVersion(tag)
             if (version.isBlank()) throw IOException("版本号无法识别")
@@ -72,7 +77,8 @@ class UpdateChecker(
                 version = version,
                 title = json.optString("name").ifBlank { "茂健校园 $version" },
                 notes = json.optString("body").trim(),
-                pageUrl = json.optString("html_url").ifBlank { "https://github.com/$owner/$repo/releases" },
+                pageUrl = json.optString("html_url")
+                    .ifBlank { "https://gitee.com/$owner/$repo/releases" },
                 apkUrl = json.optJSONArray("assets")
                     ?.let { assets ->
                         (0 until assets.length())

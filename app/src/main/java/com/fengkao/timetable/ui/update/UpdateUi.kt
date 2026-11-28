@@ -37,7 +37,7 @@ import com.fengkao.timetable.ui.theme.InkMid
 /**
  * 发现新版本时的弹窗。
  *
- * 三个出口：去 GitHub 下载（主）/ 以后再说 / 不再提示这个版本。
+ * 三个出口：去 Gitee 下载（主）/ 以后再说 / 不再提示这个版本。
  * 「不再提示」记的是具体版本号，所以下个版本放出来仍会提醒，不会一关就永久静音。
  */
 @Composable
@@ -125,7 +125,7 @@ fun UpdateRow(
             )
             val sub = when {
                 latest != null -> "当前 ${BuildConfig.VERSION_NAME} · 点击查看更新内容"
-                checking -> "正在连接 GitHub"
+                checking -> "正在连接 Gitee"
                 hint != null -> hint
                 else -> "当前版本 ${BuildConfig.VERSION_NAME}"
             }
