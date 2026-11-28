@@ -87,7 +87,7 @@ fun ProfileScreen(
                         SettingsItem("课程表设置", Icons.Outlined.CalendarMonth, "学期、上课时间、显示设置", divider = true) { go(ProfilePage.SCHEDULE) }
                         SettingsItem("同步与数据", Icons.Outlined.Sync, "教务同步、自动更新") { go(ProfilePage.SYNC) }
                     }
-                    SettingsSection("校园服务") { SettingsItem("校园服务账户", Icons.Outlined.WaterDrop, "喝水 · 洗澡 · 学习通") { go(ProfilePage.SERVICES) } }
+                    SettingsSection("学习通") { SettingsItem("学习通账户", Icons.Outlined.Notifications, "通知 · 待办") { go(ProfilePage.XUEXITONG) } }
                     SettingsSection("其他") {
                         SettingsItem("应用设置", Icons.Outlined.Settings, divider = true) { go(ProfilePage.APP) }
                         SettingsItem("关于", Icons.Outlined.Info) { go(ProfilePage.ABOUT) }
@@ -123,7 +123,7 @@ fun ProfileScreen(
                         SettingsValue("账号", maskAccount(s.account)); SettingsValue("账户状态", if (state.loggedIn) "已绑定" else "未绑定")
                         SettingsValue("同步凭据", if (s.passwordEnc.isNotBlank()) "已加密保存" else "未保存，自动同步不可用")
                     }
-                    SettingsHint("更换当前用户请返回个人账户退出后重新登录；喝水和洗澡账户独立保存。")
+                    SettingsHint("更换当前用户请返回个人账户退出后重新登录。")
                 }
                 ProfilePage.SCHEDULE -> {
                     SettingsSection {
@@ -159,19 +159,17 @@ fun ProfileScreen(
                 }
                 ProfilePage.TEACHING_SYNC -> {
                     SettingsSection {
-                        SettingsValue("同步账号", maskAccount(s.account)); SettingsValue("数据来源", "新版正方教务系统")
+                        SettingsValue("同步账号", maskAccount(s.account)); SettingsValue("数据来源", "强智教务系统")
                         SettingsItem("教务系统地址", Icons.Outlined.Language, value = hostOf(s.baseUrl)) { editor = "url" }
                     }
                     SettingsHint("同步使用已有教务账户和课表引擎，自动更新频率由现有后台任务管理。")
-                    SettingsHint("当前学校适配引擎固定连接 jwxt.gxuwz.edu.cn；地址设置保留原有保存行为，修改不会切换学校适配。")
+                    SettingsHint("当前适配广东茂名健康职业学院强智教务系统；地址仅供显示，修改不会切换学校。")
                 }
                 ProfilePage.SERVICES -> {
                     SettingsSection {
-                        AccountItem("喝水账户", Icons.Outlined.WaterDrop, maskAccount(water.phone), water.loggedIn, water.busy, { go(ProfilePage.WATER) }, divider = true)
-                        AccountItem("洗澡账户", Icons.Outlined.Shower, maskAccount(shower.phone), shower.loggedIn, shower.busy, { go(ProfilePage.SHOWER) }, divider = true)
                         AccountItem("学习通账户", Icons.Outlined.Notifications, maskAccount(xuexitong.phone), xuexitong.loggedIn && !xuexitong.sessionExpired, xuexitong.busy, { go(ProfilePage.XUEXITONG) })
                     }
-                    SettingsHint("分别管理校园喝水、洗澡与学习通通知账户")
+                    SettingsHint("学习通账户单独管理，用于通知与待办提醒。")
                 }
                 ProfilePage.WATER -> WaterAccountPage(water, waterModel) { confirm = it }
                 ProfilePage.SHOWER -> ShowerAccountPage(shower, showerModel) { confirm = it }

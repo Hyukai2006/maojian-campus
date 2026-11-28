@@ -10,7 +10,7 @@ class UpdateNotesTest {
     @Test
     fun `cleans markdown markers`() {
         val raw = """
-            # 有梧 1.2.0
+            # 茂健校园 1.0.0
             这一版新增了通知中心。
 
             ## 新增：学习通通知中心
@@ -25,7 +25,7 @@ class UpdateNotesTest {
         assertFalse(out.contains("`"))
         assertEquals(
             listOf(
-                "有梧 1.2.0",
+                "茂健校园 1.0.0",
                 "这一版新增了通知中心。",
                 "新增：学习通通知中心",
                 "· 待办：作业考试自动列入",

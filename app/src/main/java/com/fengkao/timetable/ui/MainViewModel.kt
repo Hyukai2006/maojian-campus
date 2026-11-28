@@ -375,7 +375,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ UI 状态操作
 
-    fun setTab(index: Int) = _state.update { it.copy(selectedTab = index.coerceIn(0, 2)) }
+    fun setTab(index: Int) = _state.update { it.copy(selectedTab = index.coerceIn(0, 1)) }
 
     /** 桌面 Widget 点击课程 → 打开详情 */
     fun openCourseFromWidget(key: String) =
@@ -482,11 +482,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         reloadSettings()
     }
 
-    /** 统计页：设置总学费（元） */
-    fun setTuitionFee(fee: Int) = viewModelScope.launch {
-        container.settings.setTuitionFee(fee)
-        reloadSettings()
-    }
 
     /** 添加用户手动课程（本地存储，与教务课表合并显示） */
     fun addCustomCourse(c: com.fengkao.timetable.data.model.CustomCourse) = viewModelScope.launch {
@@ -555,6 +550,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val current = com.fengkao.timetable.BuildConfig.VERSION_NAME
             val checker = com.fengkao.timetable.data.update.UpdateChecker(currentVersion = current)
+            if (!checker.enabled) {
+                _state.update { it.copy(updateChecking = false, updateHint = if (manual) "未配置更新仓库" else null, updateHintError = manual) }
+                return@launch
+            }
             val result = checker.check()
             val settings = container.settings.first()
             runCatching { container.settings.setLastUpdateCheckAt(System.currentTimeMillis()) }

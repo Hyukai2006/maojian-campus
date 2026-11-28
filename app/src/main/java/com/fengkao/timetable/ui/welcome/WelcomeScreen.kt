@@ -51,22 +51,20 @@ import com.fengkao.timetable.ui.navigation.LocalPredictiveBack
 import com.fengkao.timetable.ui.navigation.PageStack
 import com.fengkao.timetable.ui.navigation.PageMotion
 import com.fengkao.timetable.ui.profile.*
-import com.fengkao.timetable.ui.shower.ShowerLogin
 import com.fengkao.timetable.ui.shower.ShowerViewModel
 import com.fengkao.timetable.ui.theme.*
 import com.fengkao.timetable.ui.water.LifeCard
 import com.fengkao.timetable.ui.water.LifeTheme
 import com.fengkao.timetable.ui.water.ServiceMessage
-import com.fengkao.timetable.ui.water.WaterLogin
 import com.fengkao.timetable.ui.water.WaterViewModel
 import com.fengkao.timetable.ui.xuexitong.XuexitongLogin
 import com.fengkao.timetable.ui.xuexitong.XuexitongNotificationPermissionEffect
 import com.fengkao.timetable.ui.xuexitong.XuexitongViewModel
 
 private enum class WelcomeStep(val label: String, val title: String, val subtitle: String) {
-    INTRO("欢迎", "欢迎使用有梧", "校园大小事，有梧搞定"),
+    INTRO("欢迎", "欢迎使用茂健校园", "校园大小事，茂健校园搞定"),
     TEACHING("教务", "连接教务账户", "使用学校教务系统的学号和密码，自动同步课程。"),
-    SERVICES("服务", "连接校园服务", "喝水、洗澡与学习通账户分别管理，选择你需要的服务。"),
+    SERVICES("服务", "连接校园服务", "学习通账户单独管理，选择你需要的服务。"),
     PREFERENCES("偏好", "按你的习惯看课表", "调整常用设置，之后也能在“我的”里修改。"),
     READY("完成", "设置好了", "你的校园日常，准备就绪。"),
 }
@@ -145,29 +143,17 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                         val current = if (page == "water" || page == "shower" || page == "xuexitong") WelcomeStep.SERVICES else WelcomeStep.valueOf(page)
                         WelcomeBody(step = current,
                             title = when (page) {
-                                "water" -> "登录喝水账户"
-                                "shower" -> "登录洗澡账户"
                                 "xuexitong" -> "登录学习通账户"
                                 else -> current.title
                             },
                             subtitle = when (page) {
-                                "water" -> "使用慧生活798账户，登录后可绑定饮水设备。"
-                                "shower" -> "使用趣智校园账户，登录后可连接浴室热水器。"
                                 "xuexitong" -> "登录后自动汇总作业、签到与课程公告，课表页会显示通知卡片。"
                                 else -> if (current == WelcomeStep.READY && !main.loggedIn)
                                     "偏好已保存，接下来登录教务账户即可查看课程。" else current.subtitle
                             },
-                            isService = page == "water" || page == "shower" || page == "xuexitong",
+                            isService = page == "xuexitong",
                         ) {
                             when (page) {
-                                "water" -> {
-                                    WaterLogin(water, waterModel, showHeading = false, submitLabel = "登录喝水账户")
-                                    ServiceMessage(water.message, water.error)
-                                }
-                                "shower" -> {
-                                    ShowerLogin(shower, showerModel, showHeading = false, submitLabel = "登录洗澡账户")
-                                    ServiceMessage(shower.message, shower.error)
-                                }
                                 "xuexitong" -> {
                                     XuexitongLogin(xuexitong, xuexitongModel, showHeading = false, submitLabel = "登录学习通")
                                     ServiceMessage(xuexitong.message, xuexitong.error)
@@ -177,14 +163,6 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                     WelcomeStep.TEACHING -> TeachingSetup(main, mainModel)
                                     WelcomeStep.SERVICES -> {
                                         SettingsSection {
-                                            SetupAccountItem("喝水账户", Icons.Outlined.WaterDrop,
-                                                if (water.loggedIn) maskAccount(water.phone) else "慧生活798 · 连接饮水设备",
-                                                water.loggedIn, water.busy) { service = "water" }
-                                            SettingsDivider()
-                                            SetupAccountItem("洗澡账户", Icons.Outlined.Shower,
-                                                if (shower.loggedIn) maskAccount(shower.phone) else "趣智校园 · 蓝牙开关水",
-                                                shower.loggedIn, shower.busy) { service = "shower" }
-                                            SettingsDivider()
                                             SetupAccountItem("学习通账户", Icons.Outlined.Notifications,
                                                 if (xuexitong.loggedIn) maskAccount(xuexitong.phone) else "自动汇总作业、签到与课程公告",
                                                 xuexitong.loggedIn && !xuexitong.sessionExpired, xuexitong.busy) { service = "xuexitong" }
@@ -215,8 +193,6 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                         ReadyMark()
                                         SettingsSection("账户连接") {
                                             SetupStatus("教务账户", if (main.loggedIn) "已保存" else "稍后登录", main.loggedIn)
-                                            SetupStatus("喝水账户", if (water.loggedIn) "已登录" else "稍后登录", water.loggedIn)
-                                            SetupStatus("洗澡账户", if (shower.loggedIn) "已登录" else "稍后登录", shower.loggedIn)
                                             SetupStatus("学习通账户", if (xuexitong.loggedIn) "已登录" else "稍后登录", xuexitong.loggedIn && !xuexitong.sessionExpired)
                                         }
                                         SettingsSection("课表偏好") {
@@ -224,7 +200,7 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                             SettingsValue("自动更新", if (main.settings.autoSync) "开启" else "关闭", InkMid)
                                             SettingsValue("学期周数", "${main.settings.termWeeks} 周", InkMid)
                                         }
-                                        SettingsHint("喝水和洗澡设备可在对应页面的“设备管理”中绑定；学习通通知可在课程页卡片中查看。")
+                                        SettingsHint("学习通通知可在课程页卡片中查看。")
                                     }
                                 }
                             }
@@ -345,7 +321,7 @@ private fun WelcomeBody(step: WelcomeStep, title: String, subtitle: String, isSe
 private fun WelcomeIntro() {
     IntroReveal(0, scale = true) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.drawable.ic_app_logo), "有梧 App 图标", modifier = Modifier.size(128.dp))
+            Image(painterResource(R.drawable.ic_app_logo), "茂健校园 App 图标", modifier = Modifier.size(128.dp))
         }
     }
     IntroReveal(70) {
@@ -360,8 +336,6 @@ private fun WelcomeIntro() {
     IntroReveal(140) {
         SettingsSection {
             WelcomeFeature("课程", "教务同步与课表", Icons.Outlined.CalendarMonth)
-            WelcomeFeature("喝水", "绑定常用饮水设备", Icons.Outlined.WaterDrop)
-            WelcomeFeature("洗澡", "蓝牙连接浴室热水器", Icons.Outlined.Shower)
         }
     }
 }

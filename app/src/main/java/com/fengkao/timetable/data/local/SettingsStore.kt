@@ -24,7 +24,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
-const val DEFAULT_BASE_URL = "https://jwxt.gxuwz.edu.cn"
+const val DEFAULT_BASE_URL = "http://14.215.239.114:6380/jsxsd/"
 
 data class AppSettings(
     val account: String = "",
@@ -46,8 +46,8 @@ data class AppSettings(
     val lastTerm: Int = 0,
     val lastSyncAt: Long = 0L,
     val periodTimesJson: String = "",
-    /** 学期总周数（默认 16 周） */
-    val termWeeks: Int = 16,
+    /** 学期总周数（本校默认 18 周） */
+    val termWeeks: Int = 18,
     /** 课表是否显示周六周日（默认开） */
     val showWeekend: Boolean = true,
     /** 本地隐藏的课程（stableKey 集合，仅影响显示，不影响同步数据） */
@@ -56,8 +56,6 @@ data class AppSettings(
     val nameOverrides: Map<String, String> = emptyMap(),
     /** 每门课的本地标签：类型 / 学分 / 硬核标记（统计页画像用） */
     val courseMeta: Map<String, CourseMeta> = emptyMap(),
-    /** 总学费（元），用于学费回本统计 */
-    val tuitionFee: Int = 6000,
     /** 用户手动添加的课程（本地，与教务课表合并显示） */
     val customCourses: List<com.fengkao.timetable.data.model.CustomCourse> = emptyList(),
     /** 统计页「空闲时间块分析」：用户手动添加的每周重复事务占用 */
@@ -119,7 +117,6 @@ class SettingsStore(private val context: Context) {
         val hiddenCourses = stringPreferencesKey("hidden_courses_json")
         val nameOverrides = stringPreferencesKey("name_overrides_json")
         val courseMeta = stringPreferencesKey("course_meta_json")
-        val tuitionFee = intPreferencesKey("tuition_fee")
         val customCourses = stringPreferencesKey("custom_courses_json")
         val busyBlocks = stringPreferencesKey("busy_blocks_json")
         val skippedUpdateVersion = stringPreferencesKey("skipped_update_version")
@@ -158,7 +155,6 @@ class SettingsStore(private val context: Context) {
                     }.getOrNull()
                 }
                 ?: emptyMap(),
-            tuitionFee = p[Keys.tuitionFee] ?: 6000,
             customCourses = p[Keys.customCourses]
                 ?.let { raw ->
                     runCatching {
@@ -297,10 +293,6 @@ class SettingsStore(private val context: Context) {
         )
     }
 
-    /** 设置总学费（元） */
-    suspend fun setTuitionFee(fee: Int) = context.dataStore.edit {
-        it[Keys.tuitionFee] = fee.coerceIn(0, 1_000_000)
-    }
 
     /** 设置事务占用列表（空闲时间块分析用；空列表则清除 key） */
     suspend fun setBusyBlocks(list: List<BusyBlock>) = context.dataStore.edit {

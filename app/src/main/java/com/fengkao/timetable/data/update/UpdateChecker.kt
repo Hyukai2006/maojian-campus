@@ -32,10 +32,12 @@ data class UpdateInfo(
  */
 class UpdateChecker(
     private val apiBase: String = "https://api.github.com",
-    private val owner: String = "f3ngka0",
-    private val repo: String = "youwu",
+    private val owner: String = com.fengkao.timetable.BuildConfig.UPDATE_REPO_OWNER,
+    private val repo: String = com.fengkao.timetable.BuildConfig.UPDATE_REPO_NAME,
     private val currentVersion: String,
 ) {
+    /** 未配置自有仓库时禁用更新检查，避免指向原作者仓库。 */
+    val enabled: Boolean get() = owner.isNotBlank() && repo.isNotBlank()
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -48,7 +50,7 @@ class UpdateChecker(
             val request = Request.Builder()
                 .url("$apiBase/repos/$owner/$repo/releases/latest")
                 .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "youwu-android/$currentVersion")
+                .header("User-Agent", "maojian-android/$currentVersion")
                 .build()
             val body = http.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
@@ -68,7 +70,7 @@ class UpdateChecker(
             if (version.isBlank()) throw IOException("版本号无法识别")
             UpdateInfo(
                 version = version,
-                title = json.optString("name").ifBlank { "有梧 $version" },
+                title = json.optString("name").ifBlank { "茂健校园 $version" },
                 notes = json.optString("body").trim(),
                 pageUrl = json.optString("html_url").ifBlank { "https://github.com/$owner/$repo/releases" },
                 apkUrl = json.optJSONArray("assets")

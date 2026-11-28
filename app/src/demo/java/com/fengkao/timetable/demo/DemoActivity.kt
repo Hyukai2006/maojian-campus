@@ -55,7 +55,6 @@ class DemoActivity : ComponentActivity() {
                 container.settings.setCourseMeta("高等数学（上）", CourseMeta(CourseType.MAJOR, 6.0, true))
                 container.settings.setCourseMeta("程序设计基础实验", CourseMeta(CourseType.EXP, 2.0))
                 container.settings.setCourseMeta("大学体育（三）", CourseMeta(CourseType.PUB, 1.0))
-                container.settings.setTuitionFee(4600)
                 container.settings.setBusyBlocks(listOf(
                     BusyBlock(1, "班级例会", 9, 1280, 1350),
                     BusyBlock(3, "程序设计竞赛集训", 10, 1140, 1290),

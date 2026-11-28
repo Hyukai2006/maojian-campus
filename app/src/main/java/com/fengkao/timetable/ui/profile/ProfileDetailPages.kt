@@ -105,7 +105,7 @@ internal fun AboutPage(
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Image(painterResource(R.drawable.ic_launcher_foreground), "课程表图标", Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)).background(BrandGreenSoft))
-        Text("有梧", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = InkDark)
+        Text("茂健校园", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = InkDark)
         Text("版本 ${BuildConfig.VERSION_NAME}", color = InkGray, fontSize = 13.sp)
     }
     com.fengkao.timetable.ui.update.UpdateRow(
@@ -120,7 +120,7 @@ internal fun AboutPage(
         },
     )
     SettingsSection { SettingsItem("开源许可", Icons.Outlined.Description, onClick = openLicenses) }
-    SettingsHint("课表数据来自新版正方教务系统。教务凭据仅保存在本机，课表同步直连学校；喝水与洗澡登录分别连接对应校园服务。")
+    SettingsHint("课表数据来自广东茂名健康职业学院教务系统。教务凭据加密保存在本机，课表同步直连学校。")
 }
 
 @Composable

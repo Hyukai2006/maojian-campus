@@ -1123,7 +1123,7 @@ private data class WeatherNow(val emoji: String, val line: String)
 private suspend fun fetchWuzhouWeather(): WeatherNow? = withContext(Dispatchers.IO) {
     runCatching {
         val url = "https://api.open-meteo.com/v1/forecast" +
-            "?latitude=23.873&longitude=111.266" +
+            "?latitude=21.660&longitude=110.918" +
             "&current=temperature_2m,weather_code" +
             "&minutely_15=precipitation&forecast_minutely_15=8" +
             "&timezone=Asia%2FShanghai"

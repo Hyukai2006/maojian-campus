@@ -5,39 +5,6 @@ import com.fengkao.timetable.data.model.CourseBlock
 import com.fengkao.timetable.data.model.CourseType
 import com.fengkao.timetable.data.model.PeriodTime
 
-/** 梧州学院学费标准：专业关键词（最长匹配）→ 年学费 */
-object MajorFee {
-    private val TABLE: List<Pair<Int, List<String>>> = listOf(
-        3740 to listOf("学前教育", "小学教育"),
-        3795 to listOf("茶学"),
-        4194 to listOf("哲学"),
-        4196 to listOf("商务英语"),
-        4200 to listOf("法学", "汉语言文学", "汉语国际教育", "新闻学", "少数民族预科班"),
-        4563 to listOf("供应链管理"),
-        4578 to listOf("新能源"),
-        4590 to listOf("数学与应用数学", "微电子", "人工智能", "计算机科学与技术", "软件工程", "物联网", "数字媒体技术", "数据科学与大数据", "中药学"),
-        4593 to listOf("机械电子工程"),
-        4594 to listOf("机械设计制造", "材料成型", "电子信息工程", "通信工程", "光电信息", "机器人工程", "制药工程", "资源循环"),
-        4596 to listOf("食品科学与工程"),
-        4597 to listOf("国际经济与贸易", "电子商务"),
-        4600 to listOf("工商管理", "财务管理", "行政管理", "旅游管理", "金融科技", "数字经济"),
-    )
-
-    /** 最长关键词匹配：专业名 / 班级名 / 学院名任一包含即可；返回 专业显示名 to 年学费，未识别返回 null */
-    fun lookup(vararg texts: String?): Pair<String, Int>? {
-        var best: Pair<String, Int>? = null
-        var bestLen = 0
-        for ((fee, names) in TABLE) for (name in names) for (t in texts) {
-            val text = t ?: continue
-            if (text.isBlank()) continue
-            if (name in text && name.length > bestLen) {
-                best = name to fee
-                bestLen = name.length
-            }
-        }
-        return best
-    }
-}
 
 /** 统计口径：按「节」计数；时段按开始节次的上课钟点划分（<12 上午，12-18 下午，≥18 晚间） */
 object StatsCalculator {

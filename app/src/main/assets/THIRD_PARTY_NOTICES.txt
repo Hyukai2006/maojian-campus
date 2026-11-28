@@ -1,6 +1,6 @@
-有梧 / 开源许可说明
+茂健校园 / 开源许可说明
 
-有梧本身采用 MIT 协议；以下第三方组件仍遵循各自许可证。
+茂健校园本身采用 MIT 协议；以下第三方组件仍遵循各自许可证。
 
 本机主要依赖：
 - AndroidX / Jetpack Compose / DataStore / WorkManager：Apache-2.0

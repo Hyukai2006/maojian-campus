@@ -87,7 +87,7 @@ fun LoginScreen(viewModel: MainViewModel) {
                 )
             }
             Spacer(Modifier.height(14.dp))
-            Text("有梧", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = InkDark)
+            Text("茂健校园", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = InkDark)
             Text("登录教务系统，自动同步你的课表", fontSize = 13.sp, color = InkMid)
             Spacer(Modifier.height(26.dp))
 

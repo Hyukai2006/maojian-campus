@@ -33,5 +33,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Youwu"
+rootProject.name = "MaojianCampus"
 include(":app")

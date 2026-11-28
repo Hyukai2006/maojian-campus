@@ -21,13 +21,16 @@ android {
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "com.fengkao.timetable"
+        applicationId = "com.fengkao.maojian"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.2.5"
+        versionCode = 1
+        versionName = "1.0.0"
         buildConfigField("String", "WATER_API_GATEWAY", waterConfig("API_GATEWAY"))
         buildConfigField("String", "WATER_API_CID", waterConfig("API_CID"))
+        // 检查更新指向自己的 GitHub 仓库：填写 owner 和 repo 即启用，留空则禁用。
+        buildConfigField("String", "UPDATE_REPO_OWNER", "\"Hyukai2006\"")
+        buildConfigField("String", "UPDATE_REPO_NAME", "\"maojian-campus\"")
 
         ndk {
             // debug 保留 x86_64 以便跑模拟器；release 只发 arm64-v8a 真机包。
@@ -106,14 +109,11 @@ kotlin {
     }
 }
 
-// 内嵌 Python 运行时 + new-school-sdk（OpenSSL TLS 指纹可通过教务系统登录）
-// vendored MIT SDK 剔除了本校适配不使用的验证码识别模型，许可见 vendor/。
+// 内嵌 Python 运行时。新的教务适配层（schedule_bridge.py）仅使用 Python 标准库，
+// 不依赖 vendor/school_sdk，也不需要 pip 安装，因此不再需要本地 Python 3.13。
 chaquopy {
     defaultConfig {
         version = "3.13"
-        pip {
-            install(rootProject.file("vendor/school_sdk-1.9.0-py3-none-any.whl").absolutePath)
-        }
     }
 }
 

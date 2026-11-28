@@ -37,12 +37,12 @@ object TermCalculator {
         }
     }
 
-    /** 学期起始日默认推算：第1学期=8月末的第一个周一；第2学期=2月末的第一个周一 */
+    /** 学期起始日默认推算：第1学期=9月1日所在周周一；第2学期=2月下旬；用户可在设置里手动覆盖 */
     fun defaultTermStart(xnm: Int, term: Int): LocalDate {
         val anchor = when (term) {
-            2 -> LocalDate.of(xnm + 1, 2, 23)
+            2 -> LocalDate.of(xnm + 1, 2, 24)
             3 -> LocalDate.of(xnm + 1, 6, 1)
-            else -> LocalDate.of(xnm, 8, 26)
+            else -> LocalDate.of(xnm, 9, 1)
         }
         return anchor.with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))
     }
