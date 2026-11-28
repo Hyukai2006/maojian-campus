@@ -65,6 +65,12 @@
             android:exported="true"
             android:label="Widget 预览" />
 
+        <!-- 我的 → 桌面组件：预览 + 一键添加到桌面 -->
+        <activity
+            android:name=".widget.WidgetGalleryActivity"
+            android:exported="false"
+            android:label="桌面组件" />
+
         <!-- 2×2：小尺寸核心 Widget -->
         <receiver
             android:name=".widget.Widget2x2Provider"

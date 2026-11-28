@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
      茂健校园（广东茂名健康职业学院）App 图标前景
-     主题：医学健康 + 校园课表 = 医疗十字 + 课表网格/课程块
-     配色：主题医疗蓝绿 #0B7A6B 作背景（见 colors.xml），前景为白色/半透明白。
+     主题：校园卡 / 学生证 —— 白色圆角卡片 + 医疗十字 + 信息线条
+     配色：背景为主题医疗蓝绿 #0B7A6B（见 colors.xml），前景为白色卡片。
 
-     安全区适配：沿用原文件的画布与变换（108×108dp viewport，
-     translate(18.16,18.16) scale(0.07)），所有图形在 1024 坐标系内
-     最远角点距中心 (512,512) 约 441 单位，缩放后约 30.9dp < 33dp，
-     圆形 / 圆角方形 / squircle 等任意 mask 均不裁切。
+     安全区适配：108×108dp 画布。自适应图标可视安全区是以 (54,54) 为圆心、
+     半径 33dp 的圆。本图内容最远点距中心约 24.5dp，任意 mask（圆形/圆角方形/
+     squircle）都不会被裁切。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -15,48 +14,34 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <group
-        android:translateX="18.16"
-        android:translateY="18.16"
-        android:scaleX="0.07"
-        android:scaleY="0.07">
+    <!-- 卡片主体：圆角矩形，居中，宽 47dp 高 31dp -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M35,38.5 H73 A4.5,4.5 0 0 1 77.5,43 V65 A4.5,4.5 0 0 1 73,69.5 H35 A4.5,4.5 0 0 1 30.5,65 V43 A4.5,4.5 0 0 1 35,38.5 Z" />
 
-        <!-- 课表板外框（白色圆角矩形描边） -->
-        <path
-            android:fillColor="@android:color/transparent"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="26"
-            android:pathData="M256,200 H768 A56,56 0 0 1 824,256 V768 A56,56 0 0 1 768,824 H256 A56,56 0 0 1 200,768 V256 A56,56 0 0 1 256,200 Z" />
+    <!-- 卡片左侧浅色书脊条（裁到卡片圆角内） -->
+    <path
+        android:fillColor="#FF8FD9C8"
+        android:pathData="M35,38.5 H38.6 V69.5 H35 A4.5,4.5 0 0 1 30.5,65 V43 A4.5,4.5 0 0 1 35,38.5 Z" />
 
-        <!-- 课表网格：横纵中线（半透明白，分出四格课程区） -->
-        <path
-            android:fillColor="@android:color/transparent"
-            android:strokeColor="#CCFFFFFF"
-            android:strokeWidth="18"
-            android:pathData="M200,512 H824 M512,200 V824" />
+    <!-- 医疗十字：竖 -->
+    <path
+        android:fillColor="#FF0B7A6B"
+        android:pathData="M47.4,45.6 H51.4 A1.6,1.6 0 0 1 53,47.2 V60.8 A1.6,1.6 0 0 1 51.4,62.4 H47.4 A1.6,1.6 0 0 1 45.8,60.8 V47.2 A1.6,1.6 0 0 1 47.4,45.6 Z" />
 
-        <!-- 四角课程块（白色圆角条，象征课表条目） -->
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M268,252 H432 A16,16 0 0 1 448,268 V312 A16,16 0 0 1 432,328 H268 A16,16 0 0 1 252,312 V268 A16,16 0 0 1 268,252 Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M592,252 H756 A16,16 0 0 1 772,268 V312 A16,16 0 0 1 756,328 H592 A16,16 0 0 1 576,312 V268 A16,16 0 0 1 592,252 Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M268,696 H432 A16,16 0 0 1 448,712 V756 A16,16 0 0 1 432,772 H268 A16,16 0 0 1 252,756 V712 A16,16 0 0 1 268,696 Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M592,696 H756 A16,16 0 0 1 772,712 V756 A16,16 0 0 1 756,772 H592 A16,16 0 0 1 576,756 V712 A16,16 0 0 1 592,696 Z" />
+    <!-- 医疗十字：横 -->
+    <path
+        android:fillColor="#FF0B7A6B"
+        android:pathData="M43.2,51.4 H55.6 A1.6,1.6 0 0 1 57.2,53 V56.6 A1.6,1.6 0 0 1 55.6,58.2 H43.2 A1.6,1.6 0 0 1 41.6,56.6 V53 A1.6,1.6 0 0 1 43.2,51.4 Z" />
 
-        <!-- 医疗十字：竖条（白色圆角） -->
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M482,400 H542 A14,14 0 0 1 556,414 V610 A14,14 0 0 1 542,624 H482 A14,14 0 0 1 468,610 V414 A14,14 0 0 1 482,400 Z" />
-
-        <!-- 医疗十字：横条（白色圆角） -->
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M414,468 H610 A14,14 0 0 1 624,482 V542 A14,14 0 0 1 610,556 H414 A14,14 0 0 1 400,542 V482 A14,14 0 0 1 414,468 Z" />
-    </group>
+    <!-- 右侧三条信息线 -->
+    <path
+        android:fillColor="#990B7A6B"
+        android:pathData="M60.4,46.4 H72.4 A1.1,1.1 0 0 1 73.5,47.5 V47.5 A1.1,1.1 0 0 1 72.4,48.6 H60.4 A1.1,1.1 0 0 1 59.3,47.5 V47.5 A1.1,1.1 0 0 1 60.4,46.4 Z" />
+    <path
+        android:fillColor="#990B7A6B"
+        android:pathData="M60.4,52.7 H72.4 A1.1,1.1 0 0 1 73.5,53.8 V53.8 A1.1,1.1 0 0 1 72.4,54.9 H60.4 A1.1,1.1 0 0 1 59.3,53.8 V53.8 A1.1,1.1 0 0 1 60.4,52.7 Z" />
+    <path
+        android:fillColor="#660B7A6B"
+        android:pathData="M60.4,59 H68.6 A1.1,1.1 0 0 1 69.7,60.1 V60.1 A1.1,1.1 0 0 1 68.6,61.2 H60.4 A1.1,1.1 0 0 1 59.3,60.1 V60.1 A1.1,1.1 0 0 1 60.4,59 Z" />
 </vector>
