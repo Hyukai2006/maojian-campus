@@ -77,10 +77,13 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     val opts = mgr.getAppWidgetOptions(id)
                     val minWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
                     val maxWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH) ?: 0
+                    val minHeight = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+                    val maxHeight = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
                     val width = listOf(minWidth, maxWidth).filter { it > 0 }.maxOrNull() ?: 0
+                    val height = listOf(minHeight, maxHeight).filter { it > 0 }.maxOrNull() ?: 0
                     mgr.updateAppWidget(
                         id,
-                        CountdownWidgetRenderer.render(app, items, today, width),
+                        CountdownWidgetRenderer.render(app, items, today, width, height),
                     )
                 }
                 // 每次刷新都续订次日零点，保证闹钟不会被系统清理掉

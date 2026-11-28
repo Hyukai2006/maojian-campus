@@ -28,8 +28,17 @@ object CountdownWidgetRenderer {
         items: List<CountdownDate>,
         today: LocalDate = LocalDate.now(),
         widthDp: Int = 0,
+        heightDp: Int = 0,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.countdown_widget_small)
+
+        // 2×2 强制正方形：桌面单元格常是长方形，取宽高较小值做方块并居中
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            com.fengkao.timetable.widget.WidgetSizing.squareSide(widthDp, heightDp)?.let { side ->
+                views.setViewLayoutWidth(R.id.countdown_card, side.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                views.setViewLayoutHeight(R.id.countdown_card, side.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+            }
+        }
 
         // 与桌面组件同一条选取规则（自动选最近未过期 / 置顶优先）
         val target = CountdownCalc.pickForWidget(items, today)

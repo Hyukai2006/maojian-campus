@@ -29,4 +29,24 @@ class WidgetSizingTest {
         assertNull(WidgetSizing.cardHeight(360, 200, true))
         assertNull(WidgetSizing.cardHeight(360, 0, true))
     }
+
+    // ---------------------------------------------------------- 2×2 正方形
+
+    @Test fun squareSideUsesSmallerDimension() {
+        // 竖长单元格：取宽度做边长
+        assertEquals(146, WidgetSizing.squareSide(146, 275))
+        // 横宽单元格：取高度做边长（避免被拉宽）
+        assertEquals(146, WidgetSizing.squareSide(155, 146))
+    }
+
+    @Test fun squareSideKeepsAlreadySquare() {
+        assertEquals(180, WidgetSizing.squareSide(180, 180))
+    }
+
+    @Test fun squareSideReturnsNullWhenUnknown() {
+        assertNull(WidgetSizing.squareSide(0, 200))
+        assertNull(WidgetSizing.squareSide(200, 0))
+        assertNull(WidgetSizing.squareSide(0, 0))
+        assertNull(WidgetSizing.squareSide(-5, 200))
+    }
 }

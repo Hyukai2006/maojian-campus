@@ -27,8 +27,18 @@ object WidgetRenderer {
             if (medium) R.layout.widget_next_class_medium else R.layout.widget_next_class_small,
         )
         if (android.os.Build.VERSION.SDK_INT >= 31) {
-            WidgetSizing.cardHeight(widthDp, heightDp, medium)?.let { height ->
-                views.setViewLayoutHeight(R.id.widget_card, height.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+            if (medium) {
+                // 4×2：保持横长条，仅限制异常高的分配
+                WidgetSizing.cardHeight(widthDp, heightDp, medium)?.let { height ->
+                    views.setViewLayoutHeight(R.id.widget_card, height.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                }
+            } else {
+                // 2×2：强制正方形。桌面给的单元格常是长方形，
+                // 取宽高较小值做成方块，再由 layout_gravity=center 居中。
+                WidgetSizing.squareSide(widthDp, heightDp)?.let { side ->
+                    views.setViewLayoutWidth(R.id.widget_card, side.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.widget_card, side.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                }
             }
         }
         val st = snap.status

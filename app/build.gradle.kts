@@ -24,8 +24,8 @@ android {
         applicationId = "com.fengkao.maojian"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.5.2"
+        versionCode = 9
+        versionName = "1.6.0"
         buildConfigField("String", "WATER_API_GATEWAY", waterConfig("API_GATEWAY"))
         buildConfigField("String", "WATER_API_CID", waterConfig("API_CID"))
         // 检查更新指向自己的 GitHub 仓库：填写 owner 和 repo 即启用，留空则禁用。
@@ -148,6 +148,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.zxing.embedded)
+    // 本地 PDF 文字提取（题库导入用；纯 Java、离线、不联网）
+    implementation(libs.pdfbox.android)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.json.test)

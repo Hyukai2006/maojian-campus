@@ -65,6 +65,17 @@
             android:exported="true"
             android:label="Widget 预览" />
 
+        <!-- 题库导出分享：只暴露 files/exports 目录 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- 我的 → 桌面组件：预览 + 一键添加到桌面 -->
         <activity
             android:name=".ui.widget.WidgetGalleryActivity"

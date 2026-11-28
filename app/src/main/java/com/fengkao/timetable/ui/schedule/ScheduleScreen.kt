@@ -183,6 +183,15 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
     // 「改课表」预填：从课表异动卡把新时间/地点带进添加课程表单，用户确认后才落库
     var pendingChange by remember { mutableStateOf<com.fengkao.timetable.data.xuexitong.ScheduleChange?>(null) }
 
+    // 本地题库：首页入口 + 全屏覆盖页（不占用底部 tab，也不改底栏结构）
+    var showQBank by remember { mutableStateOf(false) }
+    val qbankModel: com.fengkao.timetable.ui.qbank.QBankViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel()
+    // 题库的「所属课程」候选：直接用课表里的课程名，避免再维护一份课程表
+    val qbankCourseOptions = remember(state.schedule) {
+        state.schedule?.courses?.map { it.name }?.distinct()?.sorted().orEmpty()
+    }
+
     LaunchedEffect(Unit) { xuexitongModel.enter() }
     LaunchedEffect(state.openNoticesRequested) {
         if (state.openNoticesRequested) {
@@ -345,6 +354,12 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
             )
         }
 
+        // ---- 本地题库入口 ----
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            com.fengkao.timetable.ui.qbank.QuestionBankEntry(qbankModel) { showQBank = true }
+        }
+
         // ---- 周次上下文（二级信息） ----
         Row(
             Modifier
@@ -441,6 +456,15 @@ fun ScheduleScreen(viewModel: MainViewModel, xuexitongModel: XuexitongViewModel)
                 },
             )
         }
+    }
+
+    // ---- 本地题库（全屏覆盖）----
+    if (showQBank) {
+        com.fengkao.timetable.ui.qbank.QuestionBankScreen(
+            viewModel = qbankModel,
+            courseOptions = qbankCourseOptions,
+            onBack = { showQBank = false },
+        )
     }
 
     // ---- 学习通通知中心抽屉 ----

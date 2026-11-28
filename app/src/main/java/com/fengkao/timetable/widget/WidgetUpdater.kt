@@ -65,11 +65,14 @@ object WidgetUpdater {
             val opts = mgr.getAppWidgetOptions(id)
             val minWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
             val maxWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH) ?: 0
+            val minHeight = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+            val maxHeight = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
             val width = listOf(minWidth, maxWidth).filter { it > 0 }.maxOrNull() ?: 0
+            val height = listOf(minHeight, maxHeight).filter { it > 0 }.maxOrNull() ?: 0
             mgr.updateAppWidget(
                 id,
                 com.fengkao.timetable.widget.countdown.CountdownWidgetRenderer
-                    .render(context, items, today, width),
+                    .render(context, items, today, width, height),
             )
         }
         runCatching { WidgetAlarm.scheduleCountdownDaily(context) }
