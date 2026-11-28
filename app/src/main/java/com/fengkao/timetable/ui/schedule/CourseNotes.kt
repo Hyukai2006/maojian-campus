@@ -575,7 +575,7 @@ fun NoteEditorSheet(
                     )
                 }
                 if (showPicker) {
-                    RemindPickerDialog(
+                    RemindPickerInline(
                         initial = remindAt,
                         onDismiss = { showPicker = false },
                         onConfirm = { at ->
@@ -668,12 +668,16 @@ fun NoteEditorSheet(
 /**
  * 自定义提醒时间：先选日期再选时刻（分钟级）。
  *
- * 分两步而不是塞进同一个对话框：M3 的日期盘和表盘都很占高度，
- * 375dp 宽的底部弹层里并排放不下，分步反而每步都能点准。
+ * 直接内联在笔记弹窗里展开，**不再叠系统对话框**：
+ * 之前是「弹窗 → DatePickerDialog → AlertDialog」三层窗口，
+ * 部分机型上后两层会被弹窗盖住，表现为「点了没反应」。
+ *
+ * 分两步而不是并排：M3 的日期盘和表盘都很占高度，
+ * 375dp 宽里并排放不下，分步反而每步都能点准。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RemindPickerDialog(
+private fun RemindPickerInline(
     initial: Long,
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit,
@@ -691,43 +695,43 @@ private fun RemindPickerDialog(
     var step by remember { mutableStateOf(0) }
 
     if (step == 0) {
-        DatePickerDialog(
-            onDismissRequest = onDismiss,
-            confirmButton = {
-                TextButton(onClick = { step = 1 }) { Text("下一步") }
+        DatePicker(
+            dateState,
+            title = {
+                Text("提醒日期", modifier = Modifier.padding(16.dp), color = InkDark)
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-        ) {
-            DatePicker(
-                dateState,
-                title = {
-                    Text("提醒日期", modifier = Modifier.padding(16.dp), color = InkDark)
-                },
-            )
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                Text("取消", color = InkMid)
+            }
+            TextButton(onClick = { step = 1 }, modifier = Modifier.weight(1f)) {
+                Text("下一步", color = com.fengkao.timetable.ui.theme.BrandGreen)
+            }
         }
     } else {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text("提醒时间", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark) },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    TimePicker(timeState)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
+        Text("提醒时间", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            TimePicker(timeState)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { step = 0 }, modifier = Modifier.weight(1f)) {
+                Text("上一步", color = InkMid)
+            }
+            TextButton(
+                onClick = {
                     val day = LocalDate.ofEpochDay((dateState.selectedDateMillis ?: initial) / 86_400_000L)
                     val at = day.atTime(timeState.hour, timeState.minute).atZone(zone).toInstant().toEpochMilli()
                     onConfirm(at)
-                }) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = { step = 0 }) { Text("上一步") }
-            },
-            containerColor = SheetColor,
-        )
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("确定", color = com.fengkao.timetable.ui.theme.BrandGreen)
+            }
+        }
     }
 }
+
 /** 快捷提醒时间：0 今晚 20:00、1 明天 8:00、2 后天 8:00、3 本周日 20:00。 */
 private fun quickRemind(which: Int): Long {
     val zone = ZoneId.systemDefault()

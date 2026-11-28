@@ -90,6 +90,16 @@ fun QuestionBankScreen(
     // 有导入预览就自动进预览页
     LaunchedEffect(preview) { if (preview != null && page != QBankPage.QUIZ) page = QBankPage.PREVIEW }
 
+    // 系统返回键：在子页时先回到列表，而不是直接退出 App
+    androidx.activity.compose.BackHandler(enabled = page != QBankPage.LIST) {
+        when (page) {
+            QBankPage.QUIZ -> viewModel.exitQuiz()
+            QBankPage.PREVIEW -> viewModel.clearPreview()
+            else -> Unit
+        }
+        page = QBankPage.LIST
+    }
+
     // 进入子弹窗（刷题/错题本/预览）时收起悬浮底栏：
     // 否则玻璃底栏会压在底部按钮上，两边都点不踏实。
     val setBarHidden = com.fengkao.timetable.ui.LocalArrangeMode.current
@@ -127,8 +137,8 @@ fun QuestionBankScreen(
             )
         }
 
-        // 编辑弹窗
-        editing?.let { target ->
+        // 编辑弹窗（只在列表页渲染，防止切页后残留一层弹窗）
+        if (page == QBankPage.LIST) editing?.let { target ->
             QuestionEditSheet(
                 initial = target,
                 courseOptions = courseOptions,
@@ -144,7 +154,7 @@ fun QuestionBankScreen(
         }
 
         // 删除确认
-        deleting?.let { target ->
+        if (page == QBankPage.LIST) deleting?.let { target ->
             AlertDialog(
                 onDismissRequest = { deleting = null },
                 title = { Text("删除题目") },
@@ -159,7 +169,7 @@ fun QuestionBankScreen(
             )
         }
 
-        if (showImportExport) {
+        if (showImportExport && page == QBankPage.LIST) {
             ImportExportSheet(
                 viewModel = viewModel,
                 courseOptions = courseOptions,

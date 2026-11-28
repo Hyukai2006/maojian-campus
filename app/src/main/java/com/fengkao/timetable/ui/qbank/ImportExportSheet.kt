@@ -84,6 +84,8 @@ fun ImportExportSheet(
     var busy by remember { mutableStateOf<String?>(null) }
     var localMessage by remember { mutableStateOf<String?>(null) }
     var course by remember { mutableStateOf("") }
+    // 粘贴内容：在面板内编辑，不再叠一个对话框窗口
+    var pasteText by remember { mutableStateOf("") }
 
     fun fail(text: String) { localMessage = text }
 
@@ -156,6 +158,46 @@ fun ImportExportSheet(
                 }
             }
 
+            if (showPaste) {
+                // 面板内直接编辑，层级只有一层
+                Text("粘贴题目文字", color = InkDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "格式示例：\n" +
+                        "1. 题干内容\nA. 选项一\nB. 选项二\n答案：A\n解析：可省略\n\n" +
+                        "多选写「答案：AC」；判断题写「答案：对」或「答案：错」；\n" +
+                        "没写答案也能导入，之后可在预览页补充。",
+                    color = InkGray, fontSize = 11.5.sp, lineHeight = 17.sp,
+                )
+                OutlinedTextField(
+                    value = pasteText,
+                    onValueChange = { pasteText = it },
+                    placeholder = { Text("在这里粘贴…", fontSize = 13.sp) },
+                    minLines = 6,
+                    maxLines = 14,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { showPaste = false }, modifier = Modifier.weight(1f)) {
+                        Text("返回", color = InkMid)
+                    }
+                    TextButton(
+                        onClick = {
+                            showPaste = false
+                            viewModel.previewText(pasteText, course.trim())
+                            pasteText = ""
+                        },
+                        enabled = pasteText.isNotBlank(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            "解析",
+                            color = if (pasteText.isNotBlank()) BrandGreen else InkGray,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            } else {
+
             // 导入时统一打的课程标签
             OutlinedTextField(
                 value = course,
@@ -200,19 +242,10 @@ fun ImportExportSheet(
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text("关闭", color = InkMid)
             }
+            }   // end else（导入源列表）
         }
     }
 
-    // ---- 粘贴导入 ----
-    if (showPaste) {
-        PasteImportDialog(
-            onDismiss = { showPaste = false },
-            onConfirm = { text ->
-                showPaste = false
-                viewModel.previewText(text, course.trim())
-            },
-        )
-    }
 }
 
 @Composable
@@ -235,40 +268,6 @@ private fun SourceRow(
             Text(subtitle, color = InkGray, fontSize = 11.5.sp, maxLines = 2, lineHeight = 16.sp)
         }
     }
-}
-
-@Composable
-private fun PasteImportDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("粘贴题目文字") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "格式示例：\n" +
-                        "1. 题干内容\nA. 选项一\nB. 选项二\n答案：A\n解析：可省略\n\n" +
-                        "多选写「答案：AC」；判断题写「答案：对」或「答案：错」。",
-                    color = InkGray, fontSize = 11.5.sp, lineHeight = 17.sp,
-                )
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = { Text("在这里粘贴…", fontSize = 13.sp) },
-                    minLines = 6,
-                    maxLines = 12,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(text) }, enabled = text.isNotBlank()) {
-                Text("解析", color = if (text.isNotBlank()) BrandGreen else InkGray)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-        containerColor = CardWhite,
-    )
 }
 
 /** 用 FileProvider 把导出文件交给系统分享面板 */
