@@ -86,7 +86,9 @@ fun ProfileScreen(
         else -> "当前第 $week 周 · 共 ${s.termWeeks} 周"
     }
     SettingsTheme {
-        // 倒数日组件被点击时，直接跳到倒数日期管理页
+        // 倒数日组件被点击时，直接跳到倒数日期管理页。
+        // LaunchedEffect 在首次组合和 key 变化时都会执行，所以即使 ProfileScreen
+        // 是在 flag 已置位后才组合的（用户在别的 tab 时点了组件），也能正确跳转。
         LaunchedEffect(state.openCountdownRequested) {
             if (state.openCountdownRequested) {
                 stack = pushProfilePage(listOf(ProfilePage.HOME.name), ProfilePage.COUNTDOWN)
@@ -96,6 +98,13 @@ fun ProfileScreen(
         PageStack(stack, ::back) { key ->
         val page = ProfilePage.valueOf(key)
         if (page == ProfilePage.INSIGHTS) DiscoverScreen(viewModel, onBack = ::back)
+        // 倒数日页面自己带 LazyColumn，必须脱离 SettingsPage 的 verticalScroll，
+        // 否则嵌套滚动会因高度无限大而崩溃（白屏闪退）。
+        else if (page == ProfilePage.COUNTDOWN)
+            com.fengkao.timetable.ui.countdown.CountdownScreen(
+                viewModel = countdownViewModel,
+                onBack = ::back,
+            )
         else pageStateHolder.SaveableStateProvider(page.name) {
         SettingsPage(page.title, if (page == ProfilePage.HOME) null else ::back) {
             when (page) {
@@ -221,12 +230,6 @@ fun ProfileScreen(
                 }
                 ProfilePage.WATER -> WaterAccountPage(water, waterModel) { confirm = it }
                 ProfilePage.SHOWER -> ShowerAccountPage(shower, showerModel) { confirm = it }
-                ProfilePage.COUNTDOWN -> {
-                    com.fengkao.timetable.ui.countdown.CountdownScreen(
-                        viewModel = countdownViewModel,
-                        onBack = ::back,
-                    )
-                }
                 ProfilePage.XUEXITONG -> XuexitongAccountPage(xuexitong, xuexitongModel)
                 ProfilePage.APP -> {
                     // 权限状态在这里实时读取：用户可能刚从系统设置页回来

@@ -99,10 +99,12 @@ fun CountdownScreen(
             }
 
             if (state.items.isEmpty() && !state.loading) {
-                EmptyState()
+                EmptyState(Modifier.weight(1f))
             } else {
                 LazyColumn(
-                    Modifier.fillMaxSize(),
+                    // 用 weight 吃掉 Column 的剩余高度：fillMaxSize 在外层高度受限时
+                    // 可能把列表撑出屏幕，weight 的测量更确定。
+                    Modifier.fillMaxWidth().weight(1f),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         start = 16.dp, end = 16.dp, top = 4.dp, bottom = 120.dp,
                     ),
@@ -251,9 +253,9 @@ private fun CountdownRow(
 }
 
 @Composable
-private fun EmptyState() {
+private fun EmptyState(modifier: Modifier = Modifier) {
     Column(
-        Modifier.fillMaxSize().padding(bottom = 100.dp),
+        modifier.fillMaxWidth().padding(bottom = 100.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

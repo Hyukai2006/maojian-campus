@@ -50,7 +50,13 @@ object WidgetClicks {
             RC_OPEN_COUNTDOWN,
             Intent(context, MainActivity::class.java)
                 .setAction(ACTION_OPEN_COUNTDOWN)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                // CLEAR_TOP + SINGLE_TOP：App 已在后台时复用已有实例走 onNewIntent，
+                // 只加 NEW_TASK 在部分 ROM 上会新开一个任务，看起来像"跳回桌面"
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK
+                        or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                ),
             FLAGS,
         )
 }
