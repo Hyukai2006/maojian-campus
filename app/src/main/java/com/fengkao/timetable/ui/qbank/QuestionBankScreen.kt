@@ -63,16 +63,18 @@ import com.fengkao.timetable.ui.theme.appBackground
 internal enum class QBankPage { LIST, QUIZ, WRONG, PREVIEW }
 
 /**
- * 本地题库主页面。
+ * 本地题库主页面（底部导航第 2 个 tab）。
  *
  * 内部用一个轻量页面切换（列表 / 刷题 / 错题本 / 导入预览），
  * 不接入 Profile 的 PageStack——那样返回键会和外层栈打架。
+ *
+ * [onBack] 为 null 时表示「作为 tab 展示」，列表页不显示返回箭头。
  */
 @Composable
 fun QuestionBankScreen(
     viewModel: QBankViewModel,
     courseOptions: List<String>,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val quiz by viewModel.quiz.collectAsStateWithLifecycle()
@@ -87,6 +89,14 @@ fun QuestionBankScreen(
     LaunchedEffect(quiz) { if (quiz != null) page = QBankPage.QUIZ }
     // 有导入预览就自动进预览页
     LaunchedEffect(preview) { if (preview != null && page != QBankPage.QUIZ) page = QBankPage.PREVIEW }
+
+    // 进入子弹窗（刷题/错题本/预览）时收起悬浮底栏：
+    // 否则玻璃底栏会压在底部按钮上，两边都点不踏实。
+    val setBarHidden = com.fengkao.timetable.ui.LocalArrangeMode.current
+    LaunchedEffect(page) { setBarHidden(page != QBankPage.LIST) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { setBarHidden(false) }
+    }
 
     Box(Modifier.fillMaxSize().background(appBackground())) {
         when (page) {
@@ -162,7 +172,7 @@ fun QuestionBankScreen(
 @Composable
 private fun QuestionListPage(
     state: QBankUiState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onAdd: () -> Unit,
     onEdit: (Question) -> Unit,
     onDelete: (Question) -> Unit,
@@ -170,7 +180,6 @@ private fun QuestionListPage(
     onOpenWrong: () -> Unit,
     onOpenImportExport: () -> Unit,
 ) {
-    var quizTarget by remember { mutableStateOf<Question?>(null) }
     var showQuizPicker by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -179,8 +188,12 @@ private fun QuestionListPage(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(24.dp))
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(24.dp))
+                }
+            } else {
+                Spacer(Modifier.width(8.dp))
             }
             Text("本地题库", color = InkDark, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -224,7 +237,8 @@ private fun QuestionListPage(
                     QuestionRow(q, onClick = { onEdit(q) }, onLongPress = { onDelete(q) })
                 }
             }
-            Spacer(Modifier.height(30.dp))
+            // 给悬浮底栏留出空间：底栏是浮在内容之上的玻璃条
+            Spacer(Modifier.height(120.dp))
         }
     }
 

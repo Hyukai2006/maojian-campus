@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -183,7 +184,11 @@ fun ImportPreviewScreen(
             }
 
             // 底部确认
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            ) {
                 val commitCount = p.questions.size + p.conflicts.count { it.id in keepConflicts.value }
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))

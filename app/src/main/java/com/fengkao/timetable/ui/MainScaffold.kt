@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -106,12 +107,13 @@ object GlassBarState {
 }
 private val BarHeight = 64.dp
 private val PillHeight = 56.dp
-private const val TabsCount = 3
+private const val TabsCount = 4
 
 private val TabDefs = listOf(
     Triple(0, Icons.Outlined.CalendarMonth, "课程"),
-    Triple(1, Icons.Outlined.Notifications, "通知"),
-    Triple(2, Icons.Outlined.Person, "我的"),
+    Triple(1, Icons.Outlined.MenuBook, "题库"),
+    Triple(2, Icons.Outlined.Notifications, "通知"),
+    Triple(3, Icons.Outlined.Person, "我的"),
 )
 
 /** 选项内容的按压缩放系数（拖动药丸时图标随之放大） */
@@ -128,6 +130,11 @@ fun MainScaffold(viewModel: MainViewModel) {
     val showerModel: ShowerViewModel = viewModel()
     val xuexitongModel: com.fengkao.timetable.ui.xuexitong.XuexitongViewModel = viewModel()
     com.fengkao.timetable.ui.xuexitong.XuexitongNotificationPermissionEffect(xuexitongModel)
+    // 题库 tab 的数据与「所属课程」候选（直接复用课表课程名，不再维护第二份课程表）
+    val qbankModel: com.fengkao.timetable.ui.qbank.QBankViewModel = viewModel()
+    val qbankCourseOptions = remember(state.schedule) {
+        state.schedule?.courses?.map { it.name }?.distinct()?.sorted().orEmpty()
+    }
     val tabStateHolder = rememberSaveableStateHolder()
     val backdrop = rememberLayerBackdrop()
     // 画布排课模式：底栏让位，否则会压住底部的排课表单（demo 也是这么处理的）
@@ -152,8 +159,13 @@ fun MainScaffold(viewModel: MainViewModel) {
                 tabStateHolder.SaveableStateProvider(tab) {
                     CompositionLocalProvider(LocalPredictiveBack provides state.settings.predictiveBack, LocalPageActive provides (tab == state.selectedTab), LocalArrangeMode provides { on: Boolean -> arrangeActive = on }) {
                     when (tab) {
-                        1 -> NoticePage(xuexitongModel, viewModel)
-                        2 -> ProfileScreen(viewModel, waterModel, showerModel, xuexitongModel)
+                        1 -> com.fengkao.timetable.ui.qbank.QuestionBankScreen(
+                            viewModel = qbankModel,
+                            courseOptions = qbankCourseOptions,
+                            onBack = null,
+                        )
+                        2 -> NoticePage(xuexitongModel, viewModel)
+                        3 -> ProfileScreen(viewModel, waterModel, showerModel, xuexitongModel)
                         else -> ScheduleScreen(viewModel, xuexitongModel)
                     }
                     }

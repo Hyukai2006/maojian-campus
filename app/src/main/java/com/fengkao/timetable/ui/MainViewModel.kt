@@ -379,7 +379,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ UI 状态操作
 
-    fun setTab(index: Int) = _state.update { it.copy(selectedTab = index.coerceIn(0, 2)) }
+    fun setTab(index: Int) = _state.update { it.copy(selectedTab = index.coerceIn(0, 3)) }
 
     /** 桌面 Widget 点击课程 → 打开详情 */
     fun openCourseFromWidget(key: String) =
@@ -395,7 +395,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 倒数日组件点击 → 切到「我的」并打开倒数日期管理页 */
     fun requestOpenCountdown() =
-        _state.update { it.copy(selectedTab = 2, openCountdownRequested = true) }
+        _state.update { it.copy(selectedTab = 3, openCountdownRequested = true) }
 
     fun consumeOpenCountdown() =
         _state.update { it.copy(openCountdownRequested = false) }
