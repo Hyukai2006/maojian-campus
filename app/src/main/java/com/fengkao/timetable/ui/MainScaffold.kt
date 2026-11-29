@@ -159,10 +159,9 @@ fun MainScaffold(viewModel: MainViewModel) {
                 tabStateHolder.SaveableStateProvider(tab) {
                     CompositionLocalProvider(LocalPredictiveBack provides state.settings.predictiveBack, LocalPageActive provides (tab == state.selectedTab), LocalArrangeMode provides { on: Boolean -> arrangeActive = on }) {
                     when (tab) {
-                        1 -> com.fengkao.timetable.ui.qbank.QuestionBankScreen(
+                        1 -> com.fengkao.timetable.ui.qbank.QuestionBankTab(
                             viewModel = qbankModel,
                             courseOptions = qbankCourseOptions,
-                            onBack = null,
                         )
                         2 -> NoticePage(xuexitongModel, viewModel)
                         3 -> ProfileScreen(viewModel, waterModel, showerModel, xuexitongModel)

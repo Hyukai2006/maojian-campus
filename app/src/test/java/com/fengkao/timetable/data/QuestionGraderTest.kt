@@ -172,6 +172,29 @@ class QuestionGraderTest {
         assertEquals(a, b)
     }
 
+    @Test
+    fun `不同题库的同内容题 id 不同`() {
+        // 否则往两个题库加同一道题会互相覆盖，第二个题库看不到它
+        val a = QuestionGrader.stableId("课", "题", listOf("A", "B"), bankId = "bank1")
+        val b = QuestionGrader.stableId("课", "题", listOf("A", "B"), bankId = "bank2")
+        assertTrue(a != b)
+    }
+
+    @Test
+    fun `同题库同内容 id 稳定`() {
+        val a = QuestionGrader.stableId("课", "题", listOf("A", "B"), bankId = "bank1")
+        val b = QuestionGrader.stableId("课", "题", listOf("A", "B"), bankId = "bank1")
+        assertEquals(a, b)
+    }
+
+    @Test
+    fun `不传题库时保持旧行为`() {
+        // 兼容老调用方，默认参数为空串
+        val a = QuestionGrader.stableId("课", "题", listOf("A", "B"))
+        val b = QuestionGrader.stableId("课", "题", listOf("A", "B"), bankId = "")
+        assertEquals(a, b)
+    }
+
     // ---------------------------------------------------------- 题目有效性
 
     @Test

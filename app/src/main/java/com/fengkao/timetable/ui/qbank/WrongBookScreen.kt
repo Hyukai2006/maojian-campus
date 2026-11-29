@@ -82,7 +82,6 @@ fun WrongBookScreen(
                     }
                 }
             }
-
             if (items.isEmpty()) {
                 Column(
                     Modifier.fillMaxSize().padding(bottom = 80.dp),

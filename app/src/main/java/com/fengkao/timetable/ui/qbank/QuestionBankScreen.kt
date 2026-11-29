@@ -1,395 +1,263 @@
 package com.fengkao.timetable.ui.qbank
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.FileUpload
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.ReportProblem
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fengkao.timetable.data.model.Question
+import com.fengkao.timetable.data.model.QuestionBank
 import com.fengkao.timetable.data.model.QuestionType
-import com.fengkao.timetable.ui.glass.liquidPress
-import com.fengkao.timetable.ui.theme.BrandGreen
-import com.fengkao.timetable.ui.theme.BrandGreenSoft
-import com.fengkao.timetable.ui.theme.CardWhite
-import com.fengkao.timetable.ui.theme.InkDark
-import com.fengkao.timetable.ui.theme.InkGray
-import com.fengkao.timetable.ui.theme.InkMid
-import com.fengkao.timetable.ui.theme.appBackground
-
-/** 题库内部子页面 */
-internal enum class QBankPage { LIST, QUIZ, WRONG, PREVIEW }
+import com.fengkao.timetable.ui.navigation.PageStack
 
 /**
- * 本地题库主页面（底部导航第 2 个 tab）。
+ * 本地题库（底部导航第 2 个 tab）。
  *
- * 内部用一个轻量页面切换（列表 / 刷题 / 错题本 / 导入预览），
- * 不接入 Profile 的 PageStack——那样返回键会和外层栈打架。
+ * 层级：
+ * - 一级 题库列表（我的题库）
+ * - 二级 题库详情 / 新建题库 / 编辑题库
+ * - 三级 添加题目 / 编辑题目 / 刷题 / 错题本 / 导入预览 / 导入题库
  *
- * [onBack] 为 null 时表示「作为 tab 展示」，列表页不显示返回箭头。
+ * 用 [PageStack] 承载，与「我的」页共用同一套横向滑动 + 淡入淡出过渡，
+ * 不再用弹窗叠弹窗 —— 那些机型上的「层级错乱」正是多层窗口导致的。
  */
 @Composable
-fun QuestionBankScreen(
+fun QuestionBankTab(
     viewModel: QBankViewModel,
     courseOptions: List<String>,
-    onBack: (() -> Unit)?,
 ) {
+    val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val quiz by viewModel.quiz.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
 
-    var page by remember { mutableStateOf(QBankPage.LIST) }
-    var editing by remember { mutableStateOf<Question?>(null) }
-    var deleting by remember { mutableStateOf<Question?>(null) }
-    var showImportExport by remember { mutableStateOf(false) }
+    var stack by rememberSaveable { mutableStateOf(listOf(QBankPage.BANKS.name)) }
+    fun go(page: QBankPage) { stack = pushQBankPage(stack, page) }
 
-    // 有刷题会话就自动进刷题页
-    LaunchedEffect(quiz) { if (quiz != null) page = QBankPage.QUIZ }
-    // 有导入预览就自动进预览页
-    LaunchedEffect(preview) { if (preview != null && page != QBankPage.QUIZ) page = QBankPage.PREVIEW }
-
-    // 系统返回键：在子页时先回到列表，而不是直接退出 App
-    androidx.activity.compose.BackHandler(enabled = page != QBankPage.LIST) {
-        when (page) {
-            QBankPage.QUIZ -> viewModel.exitQuiz()
-            QBankPage.PREVIEW -> viewModel.clearPreview()
+    // 返回时顺手收掉会话状态：否则退出刷题后 quiz 非空，
+    // 下次进来会被自动弹回刷题页，用户会觉得「退不出去」。
+    fun back() {
+        when (stack.lastOrNull()) {
+            QBankPage.QUIZ.name -> viewModel.exitQuiz()
+            QBankPage.PREVIEW.name -> viewModel.clearPreview()
             else -> Unit
         }
-        page = QBankPage.LIST
+        stack = popQBankPage(stack)
     }
 
-    // 进入子弹窗（刷题/错题本/预览）时收起悬浮底栏：
-    // 否则玻璃底栏会压在底部按钮上，两边都点不踏实。
+    // 正在编辑的题目（null = 没有在编辑）；放在页面级，跨重组保留
+    var editingQuestion by remember { mutableStateOf<Question?>(null) }
+    // 导入预览里正在校对的题（与 editingQuestion 分开，避免互相干扰）
+    var previewEditTarget by remember { mutableStateOf<Question?>(null) }
+    // 导入/导出页要用的临时状态
+    var importMode by remember { mutableStateOf(ImportMode.LIST) }
+
+    // 有刷题会话就自动进刷题页（从详情页点「开始刷题」时已入栈，这里兜底）
+    LaunchedEffect(quiz) {
+        if (quiz != null && stack.lastOrNull() != QBankPage.QUIZ.name) go(QBankPage.QUIZ)
+    }
+    // 有导入预览就自动进预览页
+    LaunchedEffect(preview) {
+        if (preview != null && stack.lastOrNull() != QBankPage.PREVIEW.name) go(QBankPage.PREVIEW)
+    }
+
+    // 刷题页有自己的底部大按钮，悬浮导航栏会压住它 —— 只在刷题时收起底栏。
+    // 其它页面依赖 QBankPageScaffold 的 116dp 底部留白，底栏可以正常显示。
     val setBarHidden = com.fengkao.timetable.ui.LocalArrangeMode.current
-    LaunchedEffect(page) { setBarHidden(page != QBankPage.LIST) }
+    val onQuiz = stack.lastOrNull() == QBankPage.QUIZ.name
+    LaunchedEffect(onQuiz) { setBarHidden(onQuiz) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { setBarHidden(false) }
     }
 
-    Box(Modifier.fillMaxSize().background(appBackground())) {
-        when (page) {
+    PageStack(stack, ::back) { key ->
+        when (QBankPage.valueOf(key)) {
+            QBankPage.BANKS -> QBankListPage(
+                state = state,
+                onOpen = { bank ->
+                    viewModel.openBank(bank.id)
+                    go(QBankPage.BANK)
+                },
+                onCreate = { go(QBankPage.BANK_EDIT) },
+                onBatchDelete = { ids -> viewModel.deleteBanks(ids) },
+            )
+
+            QBankPage.BANK -> QBankDetailPage(
+                state = state,
+                onBack = ::back,
+                onEditBank = { go(QBankPage.DETAIL_EDIT) },
+                onAddQuestion = {
+                    editingQuestion = Question(
+                        bankId = state.currentBankId.orEmpty(),
+                        type = QuestionType.SINGLE,
+                        options = listOf("", "", "", ""),
+                    )
+                    go(QBankPage.QUESTION)
+                },
+                onEditQuestion = { q ->
+                    editingQuestion = q
+                    go(QBankPage.QUESTION_EDIT)
+                },
+                onStartQuiz = { go(QBankPage.QUIZ) },
+                onOpenWrong = { go(QBankPage.WRONG) },
+                onOpenImport = {
+                    importMode = ImportMode.LIST
+                    go(QBankPage.IMPORT)
+                },
+                onExport = {
+                    importMode = ImportMode.EXPORT
+                    go(QBankPage.IMPORT)
+                },
+                onDeleteQuestions = { ids -> viewModel.deleteMany(ids) },
+            )
+
+            QBankPage.BANK_EDIT -> QBankEditPage(
+                bank = null,
+                questionCount = 0,
+                onBack = ::back,
+                onSave = { name ->
+                    // 建完直接进新题库：停在列表上用户会以为没建成
+                    viewModel.createBank(name) {
+                        stack = listOf(QBankPage.BANKS.name, QBankPage.BANK.name)
+                    }
+                },
+            )
+
+            QBankPage.DETAIL_EDIT -> {
+                val bank = state.currentBank
+                QBankEditPage(
+                    bank = bank,
+                    questionCount = state.questions.size,
+                    onBack = ::back,
+                    onSave = { name ->
+                        if (bank != null) viewModel.renameBank(bank.id, name)
+                        back()
+                    },
+                    onDelete = if (bank == null) null else ({
+                        viewModel.deleteBanks(setOf(bank.id))
+                        stack = listOf(QBankPage.BANKS.name)
+                    }),
+                )
+            }
+
+            QBankPage.QUESTION -> {
+                val target = editingQuestion
+                if (target == null) { QBankPopWhenMissing(::back); return@PageStack }
+                QuestionEditPage(
+                    initial = target,
+                    courseOptions = courseOptions,
+                    bankName = state.currentBank?.name.orEmpty(),
+                    onBack = ::back,
+                    onSave = { q ->
+                        viewModel.save(q)
+                        back()
+                    },
+                )
+            }
+
+            QBankPage.QUESTION_EDIT -> {
+                val target = editingQuestion
+                if (target == null) { QBankPopWhenMissing(::back); return@PageStack }
+                QuestionEditPage(
+                    initial = target,
+                    courseOptions = courseOptions,
+                    bankName = state.currentBank?.name.orEmpty(),
+                    onBack = ::back,
+                    onSave = { q ->
+                        viewModel.save(q)
+                        back()
+                    },
+                    onDelete = {
+                        viewModel.delete(target.id)
+                        back()
+                    },
+                )
+            }
+
             QBankPage.QUIZ -> QuizScreen(
                 viewModel = viewModel,
-                onExit = { viewModel.exitQuiz(); page = QBankPage.LIST },
+                onExit = {
+                    viewModel.exitQuiz()
+                    back()
+                },
             )
+
             QBankPage.WRONG -> WrongBookScreen(
                 viewModel = viewModel,
-                onBack = { page = QBankPage.LIST },
+                onBack = ::back,
             )
+
             QBankPage.PREVIEW -> ImportPreviewScreen(
                 viewModel = viewModel,
                 courseOptions = courseOptions,
-                onDone = { page = QBankPage.LIST },
-            )
-            QBankPage.LIST -> QuestionListPage(
-                state = state,
-                onBack = onBack,
-                onAdd = {
-                    editing = Question(id = "", type = QuestionType.SINGLE, options = listOf("", "", "", ""))
+                onDone = ::back,
+                onEditQuestion = { q ->
+                    previewEditTarget = q
+                    go(QBankPage.PREVIEW_EDIT)
                 },
-                onEdit = { editing = it },
-                onDelete = { deleting = it },
-                onStartQuiz = { course, mode -> viewModel.startQuiz(course, mode) },
-                onOpenWrong = { page = QBankPage.WRONG },
-                onOpenImportExport = { showImportExport = true },
             )
-        }
 
-        // 编辑弹窗（只在列表页渲染，防止切页后残留一层弹窗）
-        if (page == QBankPage.LIST) editing?.let { target ->
-            QuestionEditSheet(
-                initial = target,
-                courseOptions = courseOptions,
-                confirmTitle = if (target.id.isBlank()) "新增题目" else "编辑题目",
-                onDismiss = { editing = null },
-                onSave = { q -> viewModel.save(q); editing = null },
-                onDelete = if (target.id.isBlank()) null else ({
-                    viewModel.delete(target.id)
-                    editing = null
-                }),
-                warningText = state.message?.takeIf { state.error },
-            )
-        }
+            QBankPage.PREVIEW_EDIT -> {
+                val target = previewEditTarget
+                if (target == null) { QBankPopWhenMissing(::back); return@PageStack }
+                QuestionEditPage(
+                    initial = target,
+                    courseOptions = courseOptions,
+                    bankName = state.currentBank?.name.orEmpty(),
+                    onBack = ::back,
+                    onSave = { updated ->
+                        viewModel.updatePreviewQuestion(target.id, updated)
+                        back()
+                    },
+                )
+            }
 
-        // 删除确认
-        if (page == QBankPage.LIST) deleting?.let { target ->
-            AlertDialog(
-                onDismissRequest = { deleting = null },
-                title = { Text("删除题目") },
-                text = { Text("确定删除这道题吗？此操作不可撤销。\n\n${target.stem.take(40)}") },
-                confirmButton = {
-                    TextButton(onClick = { viewModel.delete(target.id); deleting = null }) {
-                        Text("删除", color = Color(0xFFD64541))
-                    }
-                },
-                dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消") } },
-                containerColor = CardWhite,
-            )
-        }
-
-        if (showImportExport && page == QBankPage.LIST) {
-            ImportExportSheet(
+            QBankPage.IMPORT -> ImportExportPage(
                 viewModel = viewModel,
-                courseOptions = courseOptions,
-                onDismiss = { showImportExport = false },
+                courseOptions = state.courses,
+                initialMode = importMode,
+                onBack = ::back,
+                onShare = { file -> shareFile(context, file) },
             )
         }
     }
 }
 
-@Composable
-private fun QuestionListPage(
-    state: QBankUiState,
-    onBack: (() -> Unit)?,
-    onAdd: () -> Unit,
-    onEdit: (Question) -> Unit,
-    onDelete: (Question) -> Unit,
-    onStartQuiz: (String?, QuizMode) -> Unit,
-    onOpenWrong: () -> Unit,
-    onOpenImportExport: () -> Unit,
-) {
-    var showQuizPicker by remember { mutableStateOf(false) }
+/** 导入导出页打开时要显示哪一块 */
+internal enum class ImportMode { LIST, EXPORT }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        // 顶栏
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(24.dp))
-                }
-            } else {
-                Spacer(Modifier.width(8.dp))
-            }
-            Text("本地题库", color = InkDark, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onAdd) {
-                Icon(Icons.Outlined.Add, "新增题目", tint = BrandGreen, modifier = Modifier.size(26.dp))
-            }
+/** 用 FileProvider 把导出文件交给系统分享面板 */
+internal fun shareFile(context: android.content.Context, file: java.io.File) {
+    runCatching {
+        val uri: Uri = FileProvider.getUriForFile(
+            context,
+            context.packageName + ".fileprovider",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/json"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, file.name)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-
-        Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // 概览
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatChip("题目总数", state.questions.size.toString(), Modifier.weight(1f))
-                StatChip("错题", state.wrongQuestions.size.toString(), Modifier.weight(1f))
-                StatChip("课程", state.courses.size.toString(), Modifier.weight(1f))
-            }
-
-            // 操作
-            ActionCard("开始刷题", "随机 / 顺序 / 只练错题", Icons.Outlined.PlayArrow) { showQuizPicker = true }
-            ActionCard("错题本", "做错的题自动收集，连对 2 次移出", Icons.Outlined.ReportProblem, onOpenWrong)
-            ActionCard("导入题库", "粘贴文字 / Word / PDF / JSON", Icons.Outlined.FileDownload, onOpenImportExport)
-            ActionCard("导出与分享", "导出 JSON 发给同学", Icons.Outlined.FileUpload, onOpenImportExport)
-
-            if (state.questions.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Outlined.MenuBook, null, tint = InkGray, modifier = Modifier.size(44.dp))
-                        Spacer(Modifier.height(12.dp))
-                        Text("题库还是空的", color = InkDark, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(6.dp))
-                        Text("点右上角 ＋ 手动加题，或从资料导入", color = InkGray, fontSize = 12.5.sp)
-                    }
-                }
-            } else {
-                Text("全部题目（${state.questions.size}）", color = InkGray, fontSize = 13.sp,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp))
-                state.questions.forEach { q ->
-                    QuestionRow(q, onClick = { onEdit(q) }, onLongPress = { onDelete(q) })
-                }
-            }
-            // 给悬浮底栏留出空间：底栏是浮在内容之上的玻璃条
-            Spacer(Modifier.height(120.dp))
-        }
-    }
-
-    if (showQuizPicker) {
-        QuizPickerDialog(
-            courses = state.courses,
-            onDismiss = { showQuizPicker = false },
-            onStart = { course, mode ->
-                showQuizPicker = false
-                onStartQuiz(course, mode)
-            },
+        context.startActivity(
+            Intent.createChooser(intent, "分享题库").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
 }
 
-@Composable
-private fun QuizPickerDialog(
-    courses: List<String>,
-    onDismiss: () -> Unit,
-    onStart: (String?, QuizMode) -> Unit,
-) {
-    var course by remember { mutableStateOf<String?>(null) }
-    var mode by remember { mutableStateOf(QuizMode.RANDOM) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("开始刷题") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("范围", color = InkMid, fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    Pill("全部", course == null) { course = null }
-                    courses.take(3).forEach { c ->
-                        Pill(c.take(6), course == c) { course = c }
-                    }
-                }
-                Text("模式", color = InkMid, fontSize = 13.sp)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    QuizMode.entries.forEach { m ->
-                        Pill(m.label, mode == m, fill = true) { mode = m }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onStart(course, mode) }) { Text("开始", color = BrandGreen) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-        containerColor = CardWhite,
-    )
-}
-
-@Composable
-private fun Pill(text: String, selected: Boolean, fill: Boolean = false, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) BrandGreen else BrandGreenSoft)
-            .liquidPress(pressedScale = 0.97f, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 7.dp),
-    ) {
-        Text(
-            text,
-            color = if (selected) Color.White else BrandGreen,
-            fontSize = 12.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        )
-    }
-}
-
-@Composable
-private fun StatChip(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(CardWhite).padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(value, color = BrandGreen, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(3.dp))
-        Text(label, color = InkGray, fontSize = 11.sp)
-    }
-}
-
-@Composable
-private fun ActionCard(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardWhite)
-            .liquidPress(pressedScale = 0.98f, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(BrandGreenSoft),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = BrandGreen, modifier = Modifier.size(17.dp)) }
-        Spacer(Modifier.width(11.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = InkDark, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = InkGray, fontSize = 11.5.sp, maxLines = 1)
-        }
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = InkGray, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun QuestionRow(q: Question, onClick: () -> Unit, onLongPress: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(CardWhite)
-            .liquidPress(pressedScale = 0.99f, onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.clip(RoundedCornerShape(7.dp)).background(BrandGreenSoft)
-                .padding(horizontal = 6.dp, vertical = 3.dp),
-        ) {
-            Text(QuestionType.label(q.type), color = BrandGreen, fontSize = 10.sp)
-        }
-        if (!q.hasAnswer) {
-            Spacer(Modifier.width(5.dp))
-            Box(
-                Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0x22E8890C))
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-            ) {
-                Text("无答案", color = Color(0xFFB26A00), fontSize = 10.sp)
-            }
-        }
-        Spacer(Modifier.width(9.dp))
-        Column(Modifier.weight(1f)) {
-            Text(q.stem, color = InkDark, fontSize = 13.5.sp, maxLines = 2, lineHeight = 19.sp)
-            if (q.course.isNotBlank()) {
-                Text(q.course, color = InkGray, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
-            }
-        }
-        Icon(
-            Icons.Outlined.Delete, "删除", tint = InkGray,
-            modifier = Modifier.size(17.dp).clip(RoundedCornerShape(6.dp))
-                .liquidPress(pressedScale = 0.9f, onClick = onLongPress),
-        )
-    }
-}
+/**
+ * 取 StateFlow 的小包装。
+ *
+ * 直接用 collectAsStateWithLifecycle 需要到处 import，
+ * 这里集中一次，页面代码更短。
+ */

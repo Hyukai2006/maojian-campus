@@ -4,6 +4,7 @@ import android.content.Context
 import com.fengkao.timetable.data.model.QBankFile
 import com.fengkao.timetable.data.model.QBankFormat
 import com.fengkao.timetable.data.model.Question
+import com.fengkao.timetable.data.model.QuestionBank
 import com.fengkao.timetable.data.model.QuestionGrader
 import com.fengkao.timetable.data.model.WrongRecord
 import kotlinx.coroutines.Dispatchers
@@ -18,18 +19,24 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * 题库本地持久化。
+ * 题库本地持久化（多题库版）。
  *
- * 两个文件分开放：
- * - `qbank_questions.json`：题库本体（导出/导入的对象，schema 严格对齐 maojian-qbank-v1）
- * - `qbank_progress.json`：错题连对计数（纯本机学习状态，**不导出**，避免把个人错题记录带给别人）
+ * 三个文件分开放：
+ * - `qbank_banks.json`：题库列表（每个题库的名字、创建时间）
+ * - `qbank_questions.json`：所有题目，每题用 `bankId` 归属到某个题库
+ * - `qbank_progress.json`：错题连对计数（纯本机学习状态，**不导出**）
+ *
+ * 题目和题库分文件存，而不是「一个题库一个文件」：
+ * 题目总数通常远小于文件数带来的开销，一个文件读写更快，
+ * 也避免用户建几百个题库后目录里一堆碎文件。
  *
  * 写入用临时文件 + 原子替换；**失败会抛异常**，由 ViewModel 上报给用户，
- * 不做静默吞掉（静默失败会让用户以为题目存下来了，实际丢数据）。
+ * 不做静默吞掉（静默失败会让用户以为存下来了，实际丢数据）。
  */
 class QuestionBankStore(context: Context) {
 
     private val appContext = context.applicationContext
+    private val banksFile = File(appContext.filesDir, "qbank_banks.json")
     private val questionsFile = File(appContext.filesDir, "qbank_questions.json")
     private val progressFile = File(appContext.filesDir, "qbank_progress.json")
     private val exportDir = File(appContext.filesDir, "exports").apply { mkdirs() }
@@ -40,19 +47,136 @@ class QuestionBankStore(context: Context) {
         prettyPrint = false
     }
 
-    private val listSerializer = ListSerializer(Question.serializer())
+    private val bankListSerializer = ListSerializer(QuestionBank.serializer())
+    private val questionListSerializer = ListSerializer(Question.serializer())
     private val progressSerializer = MapSerializer(String.serializer(), WrongRecord.serializer())
 
     // ---------------------------------------------------------------- 题库
 
-    /** 读全部题目；文件不存在返回空表（不预置任何题目） */
-    suspend fun all(): List<Question> = withContext(Dispatchers.IO) { allBlocking() }
+    /** 读题库列表；首次使用时自动建一个默认题库，并把无归属的旧题收进来 */
+    suspend fun banks(): List<QuestionBank> = withContext(Dispatchers.IO) { banksBlocking() }
 
-    fun allBlocking(): List<Question> {
-        if (!questionsFile.exists()) return emptyList()
-        // 解析失败说明文件损坏：保留原文件（改名备份），返回空表，避免直接崩
+    fun banksBlocking(): List<QuestionBank> {
+        val loaded = readBanks()
+        val questions = readQuestions()
+
+        // 老数据迁移：题目没有 bankId，或题库文件不存在但有题目
+        val orphans = questions.filter { it.bankId.isBlank() }
+        if (loaded.isEmpty() && questions.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            val default = QuestionBank(
+                id = QuestionBank.DEFAULT_ID,
+                name = QuestionBank.DEFAULT_NAME,
+                createdAt = now,
+                updatedAt = now,
+            )
+            writeBanks(listOf(default))
+            writeQuestions(questions.map { it.copy(bankId = default.id) })
+            return listOf(default)
+        }
+        if (orphans.isNotEmpty()) {
+            // 题库列表非空但个别题没归属：挂到第一个题库，避免它们凭空消失
+            val fallback = loaded.first().id
+            writeQuestions(questions.map { if (it.bankId.isBlank()) it.copy(bankId = fallback) else it })
+        }
+        return loaded
+    }
+
+    private fun readBanks(): List<QuestionBank> {
+        if (!banksFile.exists()) return emptyList()
         return try {
-            json.decodeFromString(listSerializer, questionsFile.readText())
+            json.decodeFromString(bankListSerializer, banksFile.readText())
+        } catch (e: Exception) {
+            runCatching { banksFile.renameTo(File(appContext.filesDir, "qbank_banks.corrupt.json")) }
+            emptyList()
+        }
+    }
+
+    private fun writeBanks(list: List<QuestionBank>) =
+        writeAtomically(banksFile, json.encodeToString(bankListSerializer, list))
+
+    /** 新建题库；重名自动加序号 */
+    suspend fun createBank(name: String): QuestionBank = withContext(Dispatchers.IO) {
+        val trimmed = name.trim().take(QuestionBank.NAME_MAX)
+        require(trimmed.isNotBlank()) { "题库名不能为空" }
+        val now = System.currentTimeMillis()
+        val existing = readBanks()
+        val finalName = uniqueName(trimmed, existing.map { it.name })
+        val bank = QuestionBank(
+            id = newId(),
+            name = finalName,
+            createdAt = now,
+            updatedAt = now,
+        )
+        writeBanks(existing + bank)
+        bank
+    }
+
+    /** 重命名题库 */
+    suspend fun renameBank(id: String, name: String) = withContext(Dispatchers.IO) {
+        val trimmed = name.trim().take(QuestionBank.NAME_MAX)
+        require(trimmed.isNotBlank()) { "题库名不能为空" }
+        val list = readBanks()
+        val others = list.filter { it.id != id }
+        val finalName = uniqueName(trimmed, others.map { it.name })
+        writeBanks(
+            list.map {
+                if (it.id == id) it.copy(name = finalName, updatedAt = System.currentTimeMillis()) else it
+            }
+        )
+    }
+
+    /**
+     * 删除题库（**连同其中的题目和错题记录**）。
+     *
+     * 这是用户明确点击「删除」后的行为，不做保留；
+     * 调用方必须在界面上把后果说清楚。
+     */
+    suspend fun deleteBanks(ids: Set<String>): Int = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext 0
+        val remainingBanks = readBanks().filterNot { it.id in ids }
+        val removedQuestions = readQuestions().filter { it.bankId in ids }
+        val remainingQuestions = readQuestions().filterNot { it.bankId in ids }
+        writeBanks(remainingBanks)
+        writeQuestions(remainingQuestions)
+        // 连带清掉这些题的错题记录
+        val removedIds = removedQuestions.map { it.id }.toSet()
+        if (removedIds.isNotEmpty()) {
+            val p = readProgress().filterKeys { it !in removedIds }
+            writeAtomically(progressFile, json.encodeToString(progressSerializer, p))
+        }
+        removedQuestions.size
+    }
+
+    /** 题库重名时补序号：内科 → 内科 2 → 内科 3 */
+    private fun uniqueName(base: String, used: List<String>): String {
+        if (base !in used) return base
+        var n = 2
+        while (true) {
+            val candidate = "$base $n"
+            if (candidate !in used) return candidate
+            n++
+        }
+    }
+
+    private fun newId(): String =
+        "bank_" + System.currentTimeMillis().toString(36) + "_" + (1000..9999).random()
+
+    // ---------------------------------------------------------------- 题目
+
+    /** 读全部题目（所有题库） */
+    suspend fun all(): List<Question> = withContext(Dispatchers.IO) { readQuestions() }
+
+    fun allBlocking(): List<Question> = readQuestions()
+
+    /** 读某个题库的题目 */
+    suspend fun questionsOf(bankId: String): List<Question> =
+        withContext(Dispatchers.IO) { readQuestions().filter { it.bankId == bankId } }
+
+    private fun readQuestions(): List<Question> {
+        if (!questionsFile.exists()) return emptyList()
+        return try {
+            json.decodeFromString(questionListSerializer, questionsFile.readText())
         } catch (e: Exception) {
             runCatching {
                 questionsFile.renameTo(File(appContext.filesDir, "qbank_questions.corrupt.json"))
@@ -61,23 +185,24 @@ class QuestionBankStore(context: Context) {
         }
     }
 
-    /** 整体覆盖写入；失败抛异常 */
-    suspend fun save(items: List<Question>) = withContext(Dispatchers.IO) {
-        writeAtomically(questionsFile, json.encodeToString(listSerializer, items))
-    }
+    private fun writeQuestions(list: List<Question>) =
+        writeAtomically(questionsFile, json.encodeToString(questionListSerializer, list))
+
+    suspend fun saveAll(items: List<Question>) = withContext(Dispatchers.IO) { writeQuestions(items) }
 
     /** 新增或更新；失败抛异常 */
     suspend fun upsert(question: Question) = withContext(Dispatchers.IO) {
-        val next = allBlocking().toMutableList()
+        val next = readQuestions().toMutableList()
         val idx = next.indexOfFirst { it.id == question.id }
         if (idx >= 0) next[idx] = question else next += question
-        writeAtomically(questionsFile, json.encodeToString(listSerializer, next))
+        writeQuestions(next)
+        touchBank(question.bankId)
     }
 
-    /** 批量追加（导入用），返回实际新增数量；失败抛异常 */
+    /** 批量追加（导入用），返回实际新增数量 */
     suspend fun addAll(questions: List<Question>): Int = withContext(Dispatchers.IO) {
         if (questions.isEmpty()) return@withContext 0
-        val current = allBlocking().toMutableList()
+        val current = readQuestions().toMutableList()
         val existingIds = current.map { it.id }.toMutableSet()
         var added = 0
         for (q in questions) {
@@ -87,28 +212,51 @@ class QuestionBankStore(context: Context) {
             added++
         }
         if (added > 0) {
-            writeAtomically(questionsFile, json.encodeToString(listSerializer, current))
+            writeQuestions(current)
+            questions.map { it.bankId }.distinct().forEach { touchBank(it) }
         }
         added
     }
 
-    suspend fun delete(id: String) = withContext(Dispatchers.IO) {
-        val next = allBlocking().filterNot { it.id == id }
-        writeAtomically(questionsFile, json.encodeToString(listSerializer, next))
-        // 连带清掉它的错题记录
-        val p = readProgress()
-        if (p.containsKey(id)) {
-            writeAtomically(progressFile, json.encodeToString(progressSerializer, p - id))
+    /** 删单题 */
+    suspend fun delete(id: String) = withContext(Dispatchers.IO) { deleteMany(setOf(id)) }
+
+    /**
+     * 批量删除题目（含错题记录）。
+     * 返回实际删除的数量。
+     */
+    suspend fun deleteMany(ids: Set<String>): Int = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext 0
+        val all = readQuestions()
+        val remaining = all.filterNot { it.id in ids }
+        val removed = all.size - remaining.size
+        if (removed > 0) {
+            writeQuestions(remaining)
+            val p = readProgress().filterKeys { it !in ids }
+            writeAtomically(progressFile, json.encodeToString(progressSerializer, p))
         }
+        removed
     }
 
-    /** 按课程筛选 */
-    suspend fun byCourse(course: String): List<Question> =
-        all().filter { it.course == course }
+    /** 更新题库的修改时间，让列表按最近使用排序 */
+    private fun touchBank(bankId: String) {
+        if (bankId.isBlank()) return
+        val list = readBanks()
+        if (list.none { it.id == bankId }) return
+        writeBanks(
+            list.map {
+                if (it.id == bankId) it.copy(updatedAt = System.currentTimeMillis()) else it
+            }
+        )
+    }
 
-    /** 所有课程名（去重、去空） */
-    suspend fun courses(): List<String> =
-        all().mapNotNull { it.course.takeIf { c -> c.isNotBlank() } }.distinct().sorted()
+    /** 所有课程名（去重、去空）；可按题库过滤 */
+    suspend fun courses(bankId: String? = null): List<String> =
+        all()
+            .filter { bankId == null || it.bankId == bankId }
+            .mapNotNull { it.course.takeIf { c -> c.isNotBlank() } }
+            .distinct()
+            .sorted()
 
     // ---------------------------------------------------------------- 错题
 
@@ -148,9 +296,15 @@ class QuestionBankStore(context: Context) {
             updated
         }
 
-    /** 清空错题本 */
-    suspend fun clearWrongBook() = withContext(Dispatchers.IO) {
-        writeAtomically(progressFile, json.encodeToString(progressSerializer, emptyMap()))
+    /** 清空错题本；传 bankId 只清该题库的 */
+    suspend fun clearWrongBook(bankId: String? = null) = withContext(Dispatchers.IO) {
+        val p = if (bankId == null) {
+            emptyMap()
+        } else {
+            val idsInBank = readQuestions().filter { it.bankId == bankId }.map { it.id }.toSet()
+            readProgress().filterKeys { it !in idsInBank }
+        }
+        writeAtomically(progressFile, json.encodeToString(progressSerializer, p))
     }
 
     // ---------------------------------------------------------------- 导入导出

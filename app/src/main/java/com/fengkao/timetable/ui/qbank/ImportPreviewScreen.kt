@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,15 +66,18 @@ fun ImportPreviewScreen(
     viewModel: QBankViewModel,
     courseOptions: List<String>,
     onDone: () -> Unit,
+    onEditQuestion: (Question) -> Unit,
 ) {
     val preview by viewModel.preview.collectAsStateWithLifecycle()
     val p = preview
-    if (p == null) {
-        onDone()
-        return
-    }
 
-    var editing by remember { mutableStateOf<Question?>(null) }
+    // 预览数据被清空（入库成功或用户取消）时自动退回上一页。
+    // 必须放在 LaunchedEffect 里：直接在组合中调用会触发「组合期改状态」。
+    LaunchedEffect(p) {
+        if (p == null) onDone()
+    }
+    if (p == null) return
+
     // 冲突题：默认全不勾选，由用户决定留哪份
     val keepConflicts = remember { mutableStateOf(setOf<String>()) }
 
@@ -154,7 +158,7 @@ fun ImportPreviewScreen(
                     PreviewRow(
                         index = index + 1,
                         q = q,
-                        onEdit = { editing = q },
+                        onEdit = { onEditQuestion(q) },
                         onRemove = { viewModel.updatePreviewQuestion(q.id, null) },
                     )
                 }
@@ -177,7 +181,7 @@ fun ImportPreviewScreen(
                                     keepConflicts.value + q.id
                                 }
                             },
-                            onEdit = { editing = q },
+                            onEdit = { onEditQuestion(q) },
                         )
                     }
                 }
@@ -207,19 +211,6 @@ fun ImportPreviewScreen(
                     )
                 }
             }
-        }
-
-        editing?.let { target ->
-            QuestionEditSheet(
-                initial = target,
-                courseOptions = courseOptions,
-                confirmTitle = "修改这道题",
-                onDismiss = { editing = null },
-                onSave = { updated ->
-                    viewModel.updatePreviewQuestion(target.id, updated)
-                    editing = null
-                },
-            )
         }
     }
 }

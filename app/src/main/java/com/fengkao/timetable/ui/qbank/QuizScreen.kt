@@ -29,6 +29,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,8 +68,16 @@ fun QuizScreen(
     onExit: () -> Unit,
 ) {
     val quizState by viewModel.quiz.collectAsStateWithLifecycle()
-    val state = quizState ?: run {
-        onExit()
+    val bankState by viewModel.state.collectAsStateWithLifecycle()
+
+    // 还没开练：先让人选题型和范围（做成页面而不是弹窗，避免叠窗口）
+    val state = quizState
+    if (state == null) {
+        QuizStartPage(
+            state = bankState,
+            onBack = onExit,
+            onStart = { course, mode -> viewModel.startQuiz(course, mode) },
+        )
         return
     }
 
@@ -74,7 +85,8 @@ fun QuizScreen(
         if (state.finished) {
             QuizResult(state, onAgain = { viewModel.exitQuiz() }, onExit = onExit)
         } else {
-            val q = state.current ?: run { onExit(); return@Box }
+            val q = state.current
+            if (q == null) { QBankPopWhenMissing(onExit); return@Box }
 
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 // 顶栏 + 进度
@@ -323,5 +335,130 @@ private fun Tag(text: String, color: Color) {
             .padding(horizontal = 7.dp, vertical = 3.dp),
     ) {
         Text(text, color = color, fontSize = 10.5.sp, maxLines = 1)
+    }
+}
+
+/**
+ * 刷题开始页：选范围 + 选模式。
+ *
+ * 原来是一个 AlertDialog，和题库页叠在一起；
+ * 改成独立页面后，进/退都有同一套过渡动画。
+ */
+@Composable
+private fun QuizStartPage(
+    state: QBankUiState,
+    onBack: () -> Unit,
+    onStart: (String?, QuizMode) -> Unit,
+) {
+    var course by remember { mutableStateOf<String?>(null) }
+    var mode by remember { mutableStateOf(QuizMode.RANDOM) }
+
+    val poolSize = when (mode) {
+        QuizMode.WRONG_ONLY -> state.wrongQuestions.size
+        else -> state.questions.count { course.isNullOrBlank() || it.course == course }
+    }
+
+    QBankPageScaffold(title = "开始刷题", onBack = onBack) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QBankStatBox("题库", state.currentBank?.name ?: "—", Modifier.weight(1f))
+            QBankStatBox("本次可练", "$poolSize 题", Modifier.weight(1f))
+        }
+
+        QBankSection("练习模式") {
+            QuizMode.entries.forEachIndexed { index, m ->
+                val selected = mode == m
+                Row(
+                    Modifier.fillMaxWidth()
+                        .liquidPress(pressedScale = 0.99f) { mode = m }
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(20.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (selected) BrandGreen else Color.Transparent)
+                            .border(
+                                1.5.dp,
+                                if (selected) BrandGreen else Hairline,
+                                androidx.compose.foundation.shape.CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) Text("✓", color = Color.White, fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(m.label, color = InkDark, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            when (m) {
+                                QuizMode.RANDOM -> "打乱顺序，适合快速过一遍"
+                                QuizMode.SEQUENTIAL -> "按添加顺序，适合系统复习"
+                                QuizMode.WRONG_ONLY -> "只练错题本里的题"
+                            },
+                            color = InkGray, fontSize = 11.5.sp,
+                        )
+                    }
+                }
+                if (index < QuizMode.entries.lastIndex) {
+                    androidx.compose.material3.HorizontalDivider(
+                        Modifier.padding(start = 47.dp), thickness = .5.dp, color = Hairline,
+                    )
+                }
+            }
+        }
+
+        if (state.courses.isNotEmpty() && mode != QuizMode.WRONG_ONLY) {
+            QBankSection("范围") {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                ) {
+                    QuizCourseChip("全部", course == null) { course = null }
+                    state.courses.forEach { c ->
+                        QuizCourseChip(c, course == c) { course = c }
+                    }
+                }
+            }
+        }
+
+        QBankPrimaryButton(
+            text = if (poolSize == 0) "没有可练的题目" else "开始（$poolSize 题）",
+            enabled = poolSize > 0,
+        ) { if (poolSize > 0) onStart(course, mode) }
+
+        Text(
+            "答错的题会自动进错题本，连续答对 2 次移出。",
+            color = InkGray, fontSize = 11.5.sp,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun QuizCourseChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(9.dp))
+            .background(if (selected) BrandGreen else BrandGreenSoft)
+            .liquidPress(pressedScale = 0.97f, onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 7.dp),
+    ) {
+        Text(
+            text,
+            color = if (selected) Color.White else BrandGreen,
+            fontSize = 12.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
+}
+
+@Composable
+private fun QBankStatBox(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(CardWhite).padding(vertical = 13.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, color = BrandGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.height(3.dp))
+        Text(label, color = InkGray, fontSize = 11.sp)
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.fengkao.timetable.TimetableApp
 import com.fengkao.timetable.data.local.QuestionImporter
 import com.fengkao.timetable.data.model.Question
+import com.fengkao.timetable.data.model.QuestionBank
 import com.fengkao.timetable.data.model.QuestionGrader
 import com.fengkao.timetable.data.model.WrongRecord
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,24 +22,40 @@ enum class QuizMode(val label: String) {
     WRONG_ONLY("只练错题"),
 }
 
-/** 题库主页状态 */
+/**
+ * 题库页面状态。
+ *
+ * 分两级：一级是题库列表（[banks]），二级是某个题库下的题目（[questions]）。
+ * [questions] 始终只装当前打开的题库，切题库时整体替换。
+ */
 data class QBankUiState(
-    val questions: List<Question> = emptyList(),
+    val banks: List<QuestionBank> = emptyList(),
+    /** 当前打开的题库；null = 停在列表页 */
+    val currentBankId: String? = null,
+    /** 全部题库的全部题目（切题库只换过滤条件，不再读盘） */
+    val allQuestions: List<Question> = emptyList(),
+    /** 所有题库的题目计数：bankId → 题数 */
+    val questionCounts: Map<String, Int> = emptyMap(),
     val progress: Map<String, WrongRecord> = emptyMap(),
     val loading: Boolean = true,
     val message: String? = null,
     val error: Boolean = false,
 ) {
-    /** 错题本里的题（有错题记录且还没被移出） */
+    val currentBank: QuestionBank?
+        get() = banks.firstOrNull { it.id == currentBankId }
+
+    /** 当前题库的题目 */
+    val questions: List<Question>
+        get() = currentBankId?.let { id -> allQuestions.filter { it.bankId == id } } ?: emptyList()
+
+    /** 当前题库的错题（有错题记录且还没被移出） */
     val wrongQuestions: List<Question>
         get() = questions.filter { progress.containsKey(it.id) }
 
     val courses: List<String>
         get() = questions.mapNotNull { it.course.takeIf { c -> c.isNotBlank() } }.distinct().sorted()
 
-    /** 按课程统计：课程 → (做对次数近似, 总题数)。这里只统计题量，正确率由刷题会话汇总 */
-    fun countByCourse(): Map<String, Int> =
-        questions.groupingBy { it.course.ifBlank { "未分类" } }.eachCount()
+    fun countOf(bankId: String): Int = questionCounts[bankId] ?: 0
 }
 
 /** 一次刷题会话 */
@@ -67,7 +84,7 @@ data class QuizState(
 }
 
 /**
- * 题库 ViewModel。
+ * 题库 ViewModel（多题库版）。
  *
  * 与 [com.fengkao.timetable.ui.countdown.CountdownViewModel] 同风格：
  * 状态用 StateFlow，读写走 IO 线程，出错时把消息放进 state 让界面提示，
@@ -93,62 +110,162 @@ class QBankViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- 基础
 
+    /** 重新读取题库列表、当前题库的题目、错题进度 */
     fun reload() {
         viewModelScope.launch {
-            val qs = runCatching { store.all() }.getOrElse {
-                _state.value = _state.value.copy(loading = false, message = "读取题库失败：${it.message}", error = true)
+            val banks = runCatching { store.banks() }.getOrElse {
+                _state.value = _state.value.copy(
+                    loading = false, message = "读取题库失败：${it.message}", error = true,
+                )
                 return@launch
             }
-            val prog = runCatching { store.progress() }.getOrDefault(emptyMap())
-            _state.value = QBankUiState(questions = qs, progress = prog, loading = false)
+            val all = runCatching { store.all() }.getOrDefault(emptyList())
+            val progress = runCatching { store.progress() }.getOrDefault(emptyMap())
+
+            // 当前题库被删掉了就退回列表
+            val keep = _state.value.currentBankId?.takeIf { id -> banks.any { it.id == id } }
+
+            _state.value = QBankUiState(
+                banks = banks,
+                currentBankId = keep,
+                allQuestions = all,
+                questionCounts = all.groupingBy { it.bankId }.eachCount(),
+                progress = progress,
+                loading = false,
+            )
         }
     }
 
-    fun clearMessage() = _state.update { it.copy(message = null, error = false) }
-
-    private fun MutableStateFlow<QBankUiState>.update(block: (QBankUiState) -> QBankUiState) {
-        value = block(value)
+    fun clearMessage() {
+        _state.value = _state.value.copy(message = null, error = false)
     }
 
     private fun report(text: String, error: Boolean = false) {
         _state.value = _state.value.copy(message = text, error = error)
     }
 
+    // ---------------------------------------------------------------- 题库本身
+
+    /**
+     * 打开某个题库。
+     *
+     * 只改 currentBankId —— 题目已经在 allQuestions 里，
+     * 切库不读盘，点击立刻响应（以前的同步读文件会让大题库卡一下）。
+     */
+    fun openBank(bankId: String) {
+        _state.value = _state.value.copy(currentBankId = bankId)
+    }
+
+    /** 关闭当前题库，回到题库列表 */
+    fun closeBank() {
+        _state.value = _state.value.copy(currentBankId = null)
+    }
+
+    /**
+     * 新建题库。
+     *
+     * 成功后通过 [onCreated] 把新题库回传：调用方据此进入该题库，
+     * 否则用户建完还停在列表上，会以为"没建成"。
+     */
+    fun createBank(name: String, onCreated: (QuestionBank) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { store.createBank(name) }
+                .onSuccess { bank ->
+                    report("已创建「${bank.name}」")
+                    reload()
+                    openBank(bank.id)
+                    onCreated(bank)
+                }
+                .onFailure { report("创建失败：${it.message}", error = true) }
+        }
+    }
+
+    fun renameBank(bankId: String, name: String) {
+        viewModelScope.launch {
+            runCatching { store.renameBank(bankId, name) }
+                .onSuccess { report("已重命名"); reload() }
+                .onFailure { report("重命名失败：${it.message}", error = true) }
+        }
+    }
+
+    /** 删除题库（连同题目与错题记录） */
+    fun deleteBanks(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            runCatching { store.deleteBanks(ids) }
+                .onSuccess { removed ->
+                    if (_state.value.currentBankId in ids) closeBank()
+                    report("已删除 ${ids.size} 个题库，共移除 $removed 道题")
+                    reload()
+                }
+                .onFailure { report("删除失败：${it.message}", error = true) }
+        }
+    }
+
+    // ---------------------------------------------------------------- 题目
+
     /** 新增或更新题目；失败会明确提示 */
     fun save(question: Question) {
         viewModelScope.launch {
+            val bankId = question.bankId.ifBlank { _state.value.currentBankId.orEmpty() }
+            if (bankId.isBlank()) {
+                report("请先选择题库", error = true)
+                return@launch
+            }
             val toSave = question.copy(
+                bankId = bankId,
                 stem = question.stem.trim(),
                 course = question.course.trim(),
                 explanation = question.explanation.trim(),
                 id = question.id.ifBlank {
-                    QuestionGrader.stableId(question.course, question.stem, question.options)
+                    QuestionGrader.stableId(question.course, question.stem, question.options, bankId)
                 },
             )
-            val result = runCatching { store.upsert(toSave) }
-            result.onSuccess {
-                report(if (question.id.isBlank()) "已添加题目" else "已保存修改")
-                reload()
-            }.onFailure {
-                report("保存失败：${it.message}", error = true)
-            }
+            runCatching { store.upsert(toSave) }
+                .onSuccess {
+                    report(if (question.id.isBlank()) "已添加题目" else "已保存修改")
+                    reload()
+                }
+                .onFailure { report("保存失败：${it.message}", error = true) }
         }
     }
 
     fun delete(id: String) {
         viewModelScope.launch {
-            runCatching { store.delete(id) }
+            runCatching { store.deleteMany(setOf(id)) }
                 .onSuccess { report("已删除"); reload() }
                 .onFailure { report("删除失败：${it.message}", error = true) }
         }
     }
 
-    fun newQuestionId(): String = ""
-
-    /** 清空错题本（不动题目本身） */
-    fun clearWrongBookPublic() {
+    /** 批量删除题目 */
+    fun deleteMany(ids: Set<String>) {
+        if (ids.isEmpty()) return
         viewModelScope.launch {
-            runCatching { store.clearWrongBook() }
+            runCatching { store.deleteMany(ids) }
+                .onSuccess { removed ->
+                    report("已删除 $removed 道题")
+                    reload()
+                }
+                .onFailure { report("删除失败：${it.message}", error = true) }
+        }
+    }
+
+    /** 清空当前题库的全部题目 */
+    fun clearCurrentBank() {
+        val ids = _state.value.questions.map { it.id }.toSet()
+        if (ids.isEmpty()) {
+            report("当前题库是空的")
+            return
+        }
+        deleteMany(ids)
+    }
+
+    /** 清空错题本（不动题目本身）；只清当前题库 */
+    fun clearWrongBookPublic() {
+        val bankId = _state.value.currentBankId
+        viewModelScope.launch {
+            runCatching { store.clearWrongBook(bankId) }
                 .onSuccess { report("错题本已清空"); reload() }
                 .onFailure { report("清空失败：${it.message}", error = true) }
         }
@@ -244,10 +361,14 @@ class QBankViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- 导入
 
-    /** 文本导入：解析 + 去重 */
+    /** 文本导入：解析 + 去重（与当前题库比对） */
     fun previewText(raw: String, course: String) {
         val parsed = QuestionImporter.parseText(raw, course)
-        _preview.value = QuestionImporter.buildPreview(_state.value.questions, parsed)
+        val bankId = _state.value.currentBankId.orEmpty()
+        val stamped = parsed.questions.map {
+            it.copy(bankId = bankId, id = QuestionGrader.stableId(it.course, it.stem, it.options, bankId))
+        }
+        _preview.value = QuestionImporter.buildPreview(_state.value.questions, parsed.copy(questions = stamped))
     }
 
     /** 文件导入：docx / pdf 已提取出的文本 */
@@ -263,7 +384,10 @@ class QBankViewModel(app: Application) : AndroidViewModel(app) {
     fun updatePreviewQuestion(oldId: String, updated: Question?) {
         val p = _preview.value ?: return
         _preview.value = if (updated == null) {
-            p.copy(questions = p.questions.filterNot { it.id == oldId }, conflicts = p.conflicts.filterNot { it.id == oldId })
+            p.copy(
+                questions = p.questions.filterNot { it.id == oldId },
+                conflicts = p.conflicts.filterNot { it.id == oldId },
+            )
         } else {
             p.copy(
                 questions = p.questions.map { if (it.id == oldId) updated else it },
@@ -275,7 +399,9 @@ class QBankViewModel(app: Application) : AndroidViewModel(app) {
     /** 确认入库：新题 + 用户保留的冲突题 */
     fun commitPreview(keepConflictIds: Set<String> = emptySet()) {
         val p = _preview.value ?: return
-        val toAdd = p.questions + p.conflicts.filter { it.id in keepConflictIds }
+        val bankId = _state.value.currentBankId.orEmpty()
+        val toAdd = (p.questions + p.conflicts.filter { it.id in keepConflictIds })
+            .map { it.copy(bankId = bankId) }
         if (toAdd.isEmpty()) {
             report("没有可入库的题目")
             return
@@ -295,9 +421,19 @@ class QBankViewModel(app: Application) : AndroidViewModel(app) {
 
     fun importJson(text: String) {
         viewModelScope.launch {
+            val bankId = _state.value.currentBankId.orEmpty()
             runCatching { store.parseImportJson(text) }
                 .onSuccess { list ->
-                    _preview.value = QuestionImporter.buildPreview(_state.value.questions, QuestionImporter.Preview(questions = list))
+                    val stamped = list.map {
+                        it.copy(
+                            bankId = bankId,
+                            id = QuestionGrader.stableId(it.course, it.stem, it.options, bankId),
+                        )
+                    }
+                    _preview.value = QuestionImporter.buildPreview(
+                        _state.value.questions,
+                        QuestionImporter.Preview(questions = stamped),
+                    )
                 }
                 .onFailure { report(it.message ?: "导入失败", error = true) }
         }
@@ -305,17 +441,35 @@ class QBankViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- 导出
 
-    /** 导出 JSON，回调返回文件；失败给错误提示 */
-    fun export(course: String?, onReady: (File) -> Unit) {
+    /** 导出当前题库的全部题目 */
+    fun exportAll(onReady: (File) -> Unit) {
+        val st = _state.value
+        val list = st.questions
+        if (list.isEmpty()) {
+            report("当前题库没有题目", error = true)
+            return
+        }
+        val stamp = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+        val safe = store.safeFileName(st.currentBank?.name ?: "题库")
+        val name = "题集_${safe}_$stamp.json"
         viewModelScope.launch {
-            val list = _state.value.questions.filter { course.isNullOrBlank() || it.course == course }
-            if (list.isEmpty()) {
-                report("没有可导出的题目", error = true)
-                return@launch
-            }
-            val stamp = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
-            val safe = store.safeFileName(course ?: "全部")
-            val name = "题集_${safe}_$stamp.json"
+            runCatching { store.exportToFile(list, name) }
+                .onSuccess { onReady(it) }
+                .onFailure { report("导出失败：${it.message}", error = true) }
+        }
+    }
+
+    /** 按课程导出当前题库里的某一门 */
+    fun exportCourse(course: String, onReady: (File) -> Unit) {
+        val list = _state.value.questions.filter { it.course == course }
+        if (list.isEmpty()) {
+            report("这门课没有题目", error = true)
+            return
+        }
+        val stamp = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+        val safe = store.safeFileName(course)
+        val name = "题集_${safe}_$stamp.json"
+        viewModelScope.launch {
             runCatching { store.exportToFile(list, name) }
                 .onSuccess { onReady(it) }
                 .onFailure { report("导出失败：${it.message}", error = true) }

@@ -14,6 +14,13 @@ import java.security.MessageDigest
 @Serializable
 data class Question(
     val id: String = "",
+    /**
+     * 所属题库 id。
+     *
+     * 老版本文件没有这个字段，反序列化会拿到空串，
+     * 由 [com.fengkao.timetable.data.local.QuestionBankStore] 统一归到默认题库。
+     */
+    val bankId: String = "",
     /** 所属课程；允许空（未归类） */
     val course: String = "",
     /** single | multiple | judge */
@@ -142,8 +149,16 @@ object QuestionGrader {
      * 用 课程+题干+选项 做哈希：同一份资料重复导入会得到相同 id，天然去重；
      * 而答案不同不影响 id —— 这样才检测得出「同 id 但答案不同」的冲突。
      */
-    fun stableId(course: String, stem: String, options: List<String>): String {
+    fun stableId(
+        course: String,
+        stem: String,
+        options: List<String>,
+        bankId: String = "",
+    ): String {
         val payload = buildString {
+            // bankId 参与哈希：不同题库里内容相同的题各自独立，
+            // 互不覆盖（否则往两个题库加同一道题只会剩一份）。
+            append(bankId.trim()).append('\u0001')
             append(course.trim()).append('\u0001')
             append(stem.trim()).append('\u0001')
             options.forEach { append(it.trim()).append('\u0002') }
